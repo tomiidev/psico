@@ -1,0 +1,991 @@
+<!doctype html><html lang="es-UY"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pulso · Seguimiento clínico</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#f3f5f7;color:#203440;font:14px/1.5 'Segoe UI',Arial,sans-serif;--g:#096961;--line:#d6dfe4}header,strong,.row,#menu,.tabs,button,.legend{display:flex;align-items:center;gap:10px}header{min-height:54px;background:#193342;color:white;border-bottom:1px solid var(--line);padding:0 18px;gap:20px}strong{font-size:21px;letter-spacing:0;margin-right:12px}header small{margin-left:auto;color:#d9e3e9}.avatar,.tile{display:grid;place-items:center;background:#e0f2ee;color:var(--g);width:38px;height:38px;}button,input,textarea,select{font:inherit;color:inherit;border:1px solid var(--line);background:white;padding:7px 11px}button{cursor:pointer;font-weight:600;justify-content:center}button:hover,.chosen{background:#e9f6f3;color:var(--g)}button:active{transform:translateY(1px)}#menu button,.tabs button,.link{border:none;background:transparent;color:#61747b}#menu .chosen{background:#e6f5f2;color:var(--g)}.shell{display:grid;grid-template-columns:244px minmax(0,1fr);margin:16px auto;padding:0 18px;gap:16px}aside,section,dialog{background:white;border:1px solid var(--line);padding:14px;}aside{align-self:start;padding:12px 8px}aside h2,aside p{padding-left:7px}h1,h2,h3,p{margin:0}h1{font-size:24px;letter-spacing:-.3px}h2{font-size:18px;letter-spacing:-.3px}h3{font-size:15px}p{margin:7px 0;color:#52666e}small,time{font-size:13px;color:#62767c;font-weight:400}input,textarea{width:100%;margin:6px 0 10px}.patient{width:100%;justify-content:start;text-align:left;border:1px solid transparent;padding:10px 8px;gap:16px}.patient.chosen{border-color:#a4d9ce}.patient small{display:block;margin-top:3px}.dot{width:8px;height:8px;background:#db8727;margin-left:auto}.row{justify-content:space-between}.primary,.primary:hover{background:var(--g);color:white;border-color:var(--g)}.tabs{border-bottom:1px solid var(--line);margin:16px 0 20px;gap:20px}.tabs button{padding:10px 3px;border-bottom:3px solid transparent}.tabs .chosen,.link{color:var(--g);border-color:var(--g)}.notice{background:#fff6e6;border:1px solid #f2dfbb;color:#815216;padding:13px 18px;margin-bottom:18px}.notice button{color:inherit;background:transparent;border:none;padding:4px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}.legend{gap:30px;margin:16px 0 4px;flex-wrap:wrap}.legend b{font-size:24px}.legend span{font-weight:600}.legend small{margin-left:6px}svg{display:block}.chart{width:100%;overflow:visible}.chart text{font-size:12px;fill:#63757b}select{padding:6px 10px;font-size:13px}.link{padding:5px 0}.tile{width:32px;height:32px}.start{justify-content:start;margin-bottom:13px}footer{text-align:center;font-size:12px;color:#53696f;padding:14px}dialog{width:min(570px,95%);color:inherit}dialog::backdrop{background:#15353c66}textarea{resize:vertical;min-height:130px}.flow{display:flex;align-items:center;justify-content:center;gap:12px;margin:24px 0}.flow b{background:#e5f4f1;color:var(--g);padding:15px;text-align:center}.flow b:last-child{background:#f1edff;color:#6850ae}.entry{white-space:pre-wrap;overflow-wrap:anywhere}section+section{margin-top:10px}.grid section{margin:0}label{display:block;margin-top:12px}summary{cursor:pointer;color:var(--g)}table{width:100%;text-align:left}td{border-top:1px solid var(--line);padding:6px}
+@media(max-width:1000px){.shell{grid-template-columns:225px minmax(0,1fr);gap:15px;padding:0 2%}.grid{grid-template-columns:1fr}.legend{gap:12px}.patient{gap:8px}.flow{flex-wrap:wrap}}
+@media(max-width:760px){header{gap:6px;height:auto;padding:10px;flex-wrap:wrap}header small{font-size:11px}.avatar{display:none}#menu{order:3;width:100%}.shell{display:block;margin:10px 0;padding:0 10px}aside{margin-bottom:14px;padding:10px}aside p,aside h2{display:none}#list{display:flex;overflow:auto}.patient{min-width:155px;padding:8px}.patient small{font-size:11px}section{padding:13px}.row{flex-wrap:wrap}.tabs{gap:12px}.chart text{font-size:17px}.legend{gap:4px}h1{font-size:23px}.notice{padding:10px}.flow{flex-direction:column}.flow span{transform:rotate(90deg)}}
+.survey{margin-bottom:16px;padding:14px 18px}.survey details{margin-top:10px}.survey button{color:var(--g);background:#e9f6f3;border-color:#bcdfd9}
+.shell:has(aside[hidden]){display:block}.scroll{overflow:auto}th,td{padding:13px 10px;white-space:nowrap}th{color:#557079;font-size:13px}.badge{background:#eaf5f3;color:#09685e;padding:3px 8px;font-weight:600;display:inline-block;margin-bottom:4px}#planForm input[type=checkbox]{width:auto;accent-color:var(--g)}#planForm .row{flex-wrap:wrap}a{color:var(--g)}.survey details{max-height:260px;overflow:auto}.survey{max-height:305px;overflow:auto}#detail>.notice{margin-top:10px}
+@media(max-width:760px){#menu{gap:0}#menu button{font-size:13px;padding:8px}.scroll table{font-size:13px}}
+#lookup{max-width:310px;margin:0;padding:8px 12px}#filters{justify-content:flex-start;margin:12px 0;gap:7px}#filters button{padding:7px 16px}#filters .chosen{background:#126e67;color:white}#cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.profile{margin:0;display:flex;flex-direction:column;gap:12px;padding:14px}.profile:hover{border-color:#9bc9c2}.portrait{display:grid;place-items:center;width:40px;height:40px;flex-shrink:0;font-weight:650;font-size:17px;background:#d8efea;color:#126d65}.shade1,.shade4{background:#eae6fb;color:#6651a4}.shade2,.shade5{background:#f9e7d9;color:#965934}.shade3{background:#e0edfa;color:#345c8d}.identity{flex:1}.identity button{font-size:16px;text-align:left;color:#193a41;padding:0}.identity button:hover{text-decoration:underline}.attention{background:#fff1d9;color:#87541a}.focus{flex:1}.focus p{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;margin:3px 0}.profile>.row:last-child{border-top:1px solid var(--line);padding-top:10px}.profile .badge{margin:0}#menu{flex-wrap:wrap}.patient{gap:10px}.patient div{overflow-wrap:anywhere}
+@media(max-width:1100px){#cards{grid-template-columns:repeat(2,minmax(0,1fr))}header{gap:8px}header strong{margin-right:0}#menu{gap:2px}#menu button{padding:8px}}
+@media(max-width:820px){header{height:auto;flex-wrap:wrap;padding:10px}#menu{order:3;width:100%}.profile{padding:16px}}
+@media(max-width:640px){#cards{grid-template-columns:1fr}#lookup{max-width:none}#filters button,#menu button{font-size:12px;padding:7px}#filters{gap:3px}.shell{margin:8px 0}.profile{gap:12px}.patient{min-width:187px}}
+#detail>.row:first-child{flex-wrap:wrap}#detail>.row:first-child>div:first-child{margin-right:auto}.head h1,.identity,.file,.patient,.recap p{overflow-wrap:anywhere}.tabs{flex-wrap:wrap;gap:0 17px}.tabs button{font-size:13px;white-space:nowrap}.recap{margin:0 0 16px}.recap section{padding:12px 14px}.recap p{max-height:100px;overflow:auto}.pair,.clinical{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}.clinical .row{grid-column:1/-1}.clinical textarea{min-height:140px}.actions{margin-top:18px;flex-wrap:wrap}.file{border-top:1px solid var(--line);padding:14px 0}.upload{display:block;border:1px dashed #91bbb6;background:#f5faf9;padding:20px;color:var(--g);font-weight:600}.upload input{background:transparent;border:none;cursor:pointer;padding:0;margin-bottom:0}.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#13423d;color:white;padding:12px 20px;z-index:10}.start{flex-wrap:wrap}input:focus,textarea:focus{outline:2px solid #76c8bb;outline-offset:1px}
+@media(max-width:800px){.clinical,.pair{grid-template-columns:1fr}.tabs{gap:0 12px}.head .row{flex-wrap:nowrap}.clinical textarea{min-height:90px}.head .portrait{display:none}}
+.tools,.week,.visit,.sessionFields{display:flex;gap:10px;align-items:center}.tools{flex-wrap:wrap}.planner{margin-top:18px}.planner input{width:auto;margin:0}.planner .tools button{min-width:42px}.week{display:grid;grid-template-columns:repeat(7,1fr);margin:12px 0 16px}.week button{flex-direction:column;gap:2px;padding:7px 2px}.week b{font-size:22px}.week .current{border-color:var(--g)}.week .picked{background:var(--g);color:white}.week .picked small{color:white}.visit{padding:10px 0;border-bottom:1px solid var(--line);gap:20px}.visit:last-child{border:0;padding-bottom:2px}.visitTitle{flex:1;font-weight:600}.visitTitle small,.timebox small{display:block}.visitTitle .link{padding:0;text-align:left;font-size:16px}.timebox{font-weight:650;font-size:16px;border-right:3px solid #8acac1;padding-right:20px}.elapsed .timebox{border-color:#c9d4d4;color:#687c80}.danger{color:#97463b}.destructive{background:#973c33;color:white}.appointments{padding:10px 14px;margin-bottom:10px}.appointments .visit{padding-top:6px}.appointments details{margin-top:10px;max-height:260px;overflow:auto}.sessionFields label{flex:1;min-width:0}.sessionFields label:first-child{flex:1.5}.sessionFields input{padding:9px 6px}#booking select{display:block;width:100%;margin:10px 0}#booking button[type=submit]{width:100%;margin:14px 0}#bookingError{color:#98402c}#slots{gap:5px;margin:8px 0}#slots button{padding:6px 10px}.head{flex-wrap:wrap}
+@media(max-width:950px){.visit{flex-wrap:wrap;gap:12px}.visit .tools{width:100%}.week{gap:3px}.week small{font-size:11px}.week b{font-size:18px}.sessionFields{flex-wrap:wrap}.sessionFields label:first-child{flex-basis:100%}.sessionFields label,.sessionFields input{margin:4px 0}.planner{padding:10px}.planner .tools{gap:4px}.week button{min-width:0}.visit .tools button{padding:7px}.head .tools button{font-size:13px}}
+@media(max-width:520px){.week small:last-child{font-size:10px}.toast{width:90%}.planner input{max-width:140px;padding:7px 4px}}
+
+.directoryTools,.views{display:flex;align-items:center}
+.directoryTools{flex-wrap:wrap;justify-content:space-between;gap:12px;margin:12px 0}
+.directoryTools #filters{margin:0;flex-wrap:wrap}
+#filters button{gap:6px}
+#filters span{background:#183e4510;min-width:21px;font-size:12px}
+#filters [aria-pressed=true]{background:#126e67;color:white}
+#filters [aria-pressed=true] span{background:#ffffff26}
+.views{padding:3px;border:1px solid var(--line);background:#eaf0f0;}
+.views button{border:0;background:transparent;padding:7px 12px;color:#50656b;gap:7px}
+.views [aria-pressed=true]{background:white;color:var(--g);}
+.profile .row{flex-wrap:wrap}
+.emptyPatients{grid-column:1/-1;text-align:center;padding:42px 12px}
+.emptyPatients button{margin:18px auto 0}
+#cards.compact{grid-template-columns:1fr;gap:0;border:1px solid var(--line);overflow:hidden}
+.compact .profile{display:grid;grid-template-columns:1.2fr 1fr auto;align-items:center;border:0;padding:10px 14px;gap:26px}
+.compact .profile+.profile{border-top:1px solid var(--line)}
+.compact .profile:hover{background:#f6fcfa}
+.compact .focus{display:none}
+.compact .identity button{font-size:16px}
+.compact .portrait{width:40px;height:40px;font-size:15px}
+.compact .profile>.row:last-child{border:0;padding:0;gap:18px}
+@media(max-width:900px){
+ .compact .profile{grid-template-columns:1fr auto;gap:8px;padding:14px}
+ .compact .profile>.row:nth-child(2){grid-row:2;justify-content:start}
+ .compact .profile>.row:last-child{grid-column:2;grid-row:1/3;flex-direction:column;gap:5px}
+}
+@media(max-width:640px){
+ #lookup{order:3}
+ .views{width:100%}
+ .views button{flex:1}
+ #filters button{gap:3px;padding:8px 5px}
+ #filters span{min-width:16px}
+ .compact .profile{grid-template-columns:1fr}
+ .compact .profile>.row:last-child{grid-area:auto;flex-direction:row}
+ .compact .profile>.row:nth-child(2){justify-content:space-between}
+}
+
+/* Ficha individual */
+#detail{min-width:0;container-type:inline-size}
+.head{background:white;border:1px solid var(--line);padding:12px 14px;gap:16px}
+.head .row{min-width:0;flex-wrap:nowrap}
+.head h1{line-height:1.22;margin-bottom:4px}
+.head .portrait{width:44px;height:44px}
+.head+.tabs{gap:4px;border:0;margin:8px 0 12px}
+.head+.tabs button{padding:9px 10px;border:0;}
+.head+.tabs button:hover{background:#e6f2ef}
+.head+.tabs .chosen{background:#146e66;color:white}
+.grid.recap{gap:10px;margin:10px 0}
+.recap section{display:flex;flex-direction:column;gap:8px;align-items:flex-start;min-width:0}
+.recap .link{margin-top:auto}
+.mapPreview{background:white;border-color:#beded6}
+.miniPath{display:flex;flex-wrap:wrap;gap:5px;align-items:center;max-width:100%;color:#25675f}
+.miniPath b{background:white;border:1px solid #c6dfda;padding:5px 8px;font-size:13px;overflow-wrap:anywhere}
+.relations .row{flex-wrap:wrap}
+.relations [hidden]{display:none}
+.blankMap{background:radial-gradient(#cfdede .85px,transparent 1px) 0 0/16px 16px,#f6faf9;border:1px solid var(--line);margin:12px 0;padding:22px 12px}
+.blankMap{text-align:center}
+.blankMap p{max-width:460px;margin:10px auto;background:#f6faf9}
+.source{margin-top:12px;border-top:1px solid var(--line);padding-top:12px;overflow-wrap:anywhere}
+.source small{margin-right:10px}
+.source .entry{background:#f3f5f7;padding:14px}
+@container(max-width:660px){
+ .grid.recap{grid-template-columns:1fr}
+ .head{padding:14px}
+ .head .tools{gap:6px}
+ .head .tools button{padding:9px 7px;font-size:12px}
+ .head+.tabs button{padding:8px;font-size:12px}
+}
+@container(max-width:660px){
+}
+
+.periodTools,#bounds{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.periodTools{margin:14px 0}
+.periodTools label{margin:0;display:flex;gap:8px;align-items:center;font-weight:600}
+.periodTools input,.periodTools select{width:auto;margin:0;font-weight:400;padding:7px}
+#bounds[hidden]{display:none}
+.chronology{border:1px solid var(--line);padding:12px;margin-bottom:12px}
+.chronology .scroll{margin:10px 0;max-height:310px}
+.chronology table{border-spacing:0}
+.chronology th,.chronology td{padding:5px;text-align:center}
+.chronology th:first-child{position:sticky;left:0;background:white;text-align:left;max-width:210px;white-space:normal}
+.chronology thead th{position:sticky;top:0;background:white;z-index:1}
+.chronology thead th:first-child{z-index:2}
+.chronology td{color:#849b9b;background:#f7faf9}
+.chronology td span{color:#096961;font-size:18px}
+.trace{width:100%;background:#edf5f3;color:#235d59;border-color:transparent;padding:8px;font-size:13px}
+tbody .trace{justify-content:space-between;text-align:left;overflow-wrap:anywhere;min-width:125px}
+.trace span{white-space:nowrap}
+.trace:hover{border-color:#096961}
+.trace[aria-pressed=true]{background:#126e67;color:white}
+.blankMap button{margin:auto}
+@container(max-width:520px){
+ .chronology{padding:9px}
+ .chronology th:first-child{max-width:125px}
+ tbody .trace{min-width:105px;flex-wrap:wrap}
+}
+
+.compareTools{margin:12px 0}
+.demoFlag{background:#f1edff;color:#624899;padding:10px 14px;margin:14px 0}
+.ranges,.patternGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ranges fieldset{border:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px;min-width:0;margin:0;padding:10px 14px}
+.ranges legend{font-weight:600;color:#176b63}
+.ranges label{flex:1;margin:0;font-size:13px;color:#53696f}
+.ranges input{margin:4px 0;padding:6px}
+.patternGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.patternGroup{background:#edf8f4;color:#08645a;padding:13px}
+.patternGroup:nth-child(2){background:#f1effb;color:#614a9c}
+.patternGroup:last-child{background:#f8f3e9;color:#80501d}
+.patternGroup h3{margin-bottom:10px}
+.pattern{display:grid;text-align:left;justify-content:stretch;gap:8px;background:white;color:#213d43;margin-top:7px;overflow-wrap:anywhere}
+.pattern span{font-weight:400;font-variant-numeric:tabular-nums}
+@container(max-width:700px){
+ .ranges,.patternGrid{grid-template-columns:1fr}
+ .ranges fieldset{padding:6px}
+ .ranges label{min-width:115px}
+ .ranges input{min-width:0;padding:4px}
+}
+
+.connectionMap{margin:12px 0}
+.change0{--ink:#087464;--wash:#e0f5ef}
+.change1{--ink:#6744a6;--wash:#f0ebfc}
+.change2{--ink:#9b5614;--wash:#fff0db}
+.changeLegend{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.changeLegend span,.changeName{background:var(--wash);color:var(--ink);font-weight:600;font-size:12px;padding:4px 10px}
+.netTools{margin:12px 0;gap:8px}
+.netTools .tools{gap:4px}
+.netTools button{padding:6px 12px}
+.netWindow{max-height:600px;overflow:auto;border:1px solid #d8e6e5;background:radial-gradient(#cedfdd .9px,transparent 1px) 0 0/16px 16px,#f5f9f9;margin:10px 0 16px}
+.netSize{margin:auto;overflow:hidden}
+#network{position:relative;transform-origin:0 0}
+#network svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#network button{position:absolute;transform:translate(-50%,-50%);user-select:none}
+#network .vertex{width:158px;height:70px;padding:7px;flex-direction:column;gap:2px;background:white;border:1px solid #90bdb7;color:#204641;touch-action:none;cursor:grab}
+#network .vertex:active{cursor:grabbing}
+.vertex b{max-width:100%;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.17;overflow:hidden;overflow-wrap:anywhere;font-size:15px}
+.vertex small{font-size:12px}
+#network .hub{border:2px solid #347970;background:#e5f5ef;}
+#network .connection{width:auto;flex-direction:column;gap:0;line-height:24px;font-size:12px;font-variant-numeric:tabular-nums;background:white;color:var(--ink);padding:0 7px;border:1px solid var(--ink)}
+#network .trace:hover,#network .trace[aria-pressed=true]{outline:3px solid var(--ink,#13796c);outline-offset:2px;z-index:2}
+#network .vertex[aria-pressed=true],#network .vertex[aria-pressed=true] small{background:#146e66;color:white}
+.relations .dimmed{opacity:.55;filter:grayscale(1)}
+#comparison>.row{margin-top:16px}
+
+/* Panel profesional */
+button,input,select,textarea,dialog,progress,fieldset{border-radius:0}
+#menu{gap:0}
+#menu button{color:#e3ebef;padding:10px 12px;border-bottom:3px solid transparent}
+#menu button:hover{background:#284956;color:white}
+#menu .chosen{background:#284956;color:white;border-color:#70d4bc}
+header .avatar{width:32px;height:32px;background:#355563;color:white}
+.head+.tabs{gap:0;background:white;border:1px solid var(--line)}
+.head+.tabs button{border-bottom:3px solid transparent;padding:8px 10px}
+.head+.tabs .chosen{background:#e9f3f2;color:#075f58;border-color:var(--g)}
+.views{padding:0;gap:0;background:white}
+.views [aria-pressed=true]{background:#e3efed}
+#filters button{padding:6px 12px}
+.profile:hover{border-color:#779f9a}
+.profile .focus{border-top:1px solid #e3e9ec;padding-top:9px}
+.patient.chosen{border-color:transparent;border-left:3px solid var(--g)}
+.mapPreview{border-color:var(--line);border-left:3px solid var(--g)}
+#network .hub{background:#dceeea}
+@media(min-width:1650px){#cards:not(.compact){grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:1000px){#menu button{padding:8px}}
+@media(max-width:640px){
+ header{padding:8px 10px}
+ #menu button{padding:7px 6px}
+ #filters button{padding:7px 5px}
+ .directoryTools,.periodTools{margin:8px 0;gap:8px}
+ .head+.tabs button{padding:7px}
+ .profile,section{padding:11px}
+ #cards{gap:8px}
+}
+</style>
+<header><strong><svg width="34" height="34" viewBox="0 0 34 34"><rect width="34" height="34" fill="#08776e"/><path d="M5 18h6l4-10 4 18 4-12 2 4h4" stroke="white" fill="none" stroke-width="2.4" stroke-linejoin="round"/></svg>Pulso</strong><div id="menu"></div><small>Demo · Datos ficticios</small><b class="avatar">ML</b></header>
+<div class="shell"><aside id="agenda"></aside><main id="detail"></main></div>
+<footer>Apoyo descriptivo. No emite diagnósticos ni sustituye el criterio profesional. Sin vigilancia de urgencias. Demo · Respuestas guardadas en el servidor local.</footer>
+<dialog><article id="editor"></article></dialog>
+<script>const cases=[
+['014','09:00',[8,9,7,6,8,7,9,8,7,8,11,13],[74,71,77,81,72,76,67,74,79,73,61,52],'Refiere que prolongó su jornada laboral y se acostó más tarde. Al día siguiente notó cansancio.','Retomar cómo fue el cierre de la jornada y el horario de descanso.',['Jornada extendida','Acostarse tarde','Cansancio']],
+['028','10:00',[11,10,9,10,11,8,7,8,6,7,6,6],[54,62,67,64,66,74,76,72,77,79,81,83],'Retomó las caminatas de mañana.','Conversar sobre la continuidad de las caminatas.'],
+['037','11:30',[5,6,5,5,4,6,4,5,6,5,6,5],[78,71,74,79,83,73,82,76,71,72,null,null],'Interrumpió el uso de la pulsera.','Confirmar si desea continuar el registro.'],
+['042','14:00',[9,7,6,5,6,7,7,6,8,8,8,9],[70,78,77,80,79,76,77,75,73,74,73,71],'Describió cambios en los horarios de estudio.','Revisar la rutina de la tarde.'],
+['056','15:00',[4,5,6,6,5,4,5,6,5,5,8,10],[80,74,76,75,81,84,80,75,81,78,74,72],'Relata una mudanza reciente.','Explorar cómo vivió la primera semana en su nuevo hogar.'],
+['063','16:30',[7,8,6,6,5,6,7,5,6,6,6,5],[68,67,74,78,80,72,74,79,77,78,79,81],'Mantuvo los encuentros con amistades.','Retomar actividades compartidas.']
+].map(([id,time,q,is,note,plan,path])=>({id:'PAC-'+id,time,q,is,note,plan,path,notes:[],draft:'',seen:false}))
+const dates=Array.from({length:12},(_,i)=>new Date(Date.UTC(2026,11,22-7*(11-i))).toLocaleDateString('es-UY',{day:'numeric',month:'short',timeZone:'UTC'}))
+if(typeof module!=='undefined')module.exports=cases
+
+const questions=[
+'Poco interés o placer en hacer cosas',
+'Sentirse decaído/a, deprimido/a o sin esperanza',
+'Dificultad para conciliar el sueño o mantenerse dormido/a, o dormir demasiado',
+'Sentirse cansado/a o con poca energía',
+'Tener poco apetito o comer en exceso',
+'Sentirse mal consigo mismo/a, sentir que ha fracasado o que se ha fallado a sí mismo/a o a su familia',
+'Dificultad para concentrarse, por ejemplo al leer el diario o mirar televisión',
+'Moverse o hablar tan despacio que otras personas podrían notarlo, o lo contrario, sentir tanta inquietud o agitación que se mueve mucho más de lo habitual',
+'Pensar que estaría mejor muerto/a o en hacerse daño de alguna manera'
+]
+const options=['Ningún día','Varios días','Más de la mitad de los días','Casi todos los días']
+
+const onlineDemo=location.protocol==='http:'
+function widget(){
+ if(!onlineDemo)return '<section class="survey">Para recibir respuestas del celular, iniciá Pulso con Iniciar.cmd y abrí el panel local.</section>'
+ const records=p.records||[]
+ return '<section class="survey"><div class="row"><div><h3>PHQ-9 · Formulario móvil</h3><small id="sync">' +syncText+ '</small></div>'+btn('Generar QR','invite()')+'</div>'+records.slice().reverse().map((r,i)=>'<details '+(!i&&r.answers[8]?'open':'')+'><summary>'+new Date(r.at).toLocaleString('es-UY')+' · '+r.total+'/27 · Ver respuestas</summary>'+r.answers.map((a,j)=>'<p>'+ (j+1)+'. '+questions[j]+' · <b>'+options[a]+'</b></p>').join('')+'</details>').join('')+'</section>'
+}
+async function invite(){
+ const id=p.id
+ $('editor').innerHTML='<h2>Formulario móvil · '+esc(directory[id])+' · '+id+'</h2><p>Creando enlace…</p>'
+ modal.showModal()
+ try{
+ const r=await fetch('/invite',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})})
+ if(!r.ok)throw Error()
+ const data=await r.json()
+ if(!modal.open||!$('editor').querySelector('h2')?.textContent.startsWith('Formulario móvil'))return
+ $('editor').innerHTML='<div class="row"><h2>Formulario móvil · '+esc(directory[id])+' · '+id+'</h2>'+btn('Cerrar','modal.close()')+'</div><p>'+(data.local?'Solo disponible en esta computadora.':'Escaneá desde un celular en la misma Wi-Fi privada.')+'</p><img style="display:block;margin:auto;max-width:100%" alt="QR del formulario" src="'+data.qr+'"><p>Un envío · 30 minutos. Generar otro QR invalida el anterior.</p><a target="_blank" rel="noopener" href="'+data.url+'">Probar en esta computadora ↗</a><p id="receipt" data-id="'+id+'">Esperando respuestas…</p><small>Solo datos ficticios. Red local sin cifrado. No diagnostica ni atiende urgencias.</small>'
+ }catch{$('editor').innerHTML='<p>Error de conexión. Volvé a generar el enlace.</p>'+btn('Cerrar','modal.close()')}
+}
+
+let syncText='Conectando…'
+async function syncPanel(){
+ try{
+ const r=await fetch('/results',{signal:AbortSignal.timeout(4500)})
+ if(!r.ok)throw Error()
+ const results=await r.json()
+ let changed=false
+ cases.forEach((c,i)=>{
+ const records=results[c.id]||[],latest=records.at(-1)
+ if(c.records?.at(-1)?.at===latest?.at)return
+ changed=true;c.records=records;c.seen=false
+ if(latest&&$('receipt')?.dataset.id===c.id)$('receipt').textContent='✓ Respuestas recibidas'
+ })
+ if(mode===4||mode===3||mode===0&&tab===0){
+ const v=calendar.version
+ await loadSchedule()
+ if(!modal.open&&v!==calendar.version)changed=true
+ }
+ if(changed)render()
+ syncText='Conectado · Actualización automática'
+ }catch{syncText='Sin conexión · Reintentando…'}
+ if($('sync'))$('sync').textContent=syncText
+ if(mode===2||mode<2&&tab===3)await refreshTracking()
+ setTimeout(syncPanel,1500)
+}
+
+
+let tracking={plans:[],history:[],live:false},filter='Todos',lastTracking='',trackingError=false
+const stamp=t=>new Date(t).toLocaleString('es-UY',{timeZone:'America/Montevideo',day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'})
+const localDate=t=>new Date(t-10800000).toISOString().slice(0,16)
+function openCase(i){mode=0;query='';choose(i)}
+function trackingView(){
+ if(!onlineDemo){$('detail').innerHTML='<section>Iniciá el servidor con Iniciar.cmd para acceder a los seguimientos.</section>';return}
+ const {live,plans,history}=tracking
+ const rows=cases.map((c,i)=>{
+ const plan=plans.find(x=>x.id===c.id),recent=history.find(x=>x.id===c.id)
+ const records=c.records||[],last=records.at(-1),prev=records.at(-2),delta=prev?last.total-prev.total:null
+ const status=recent?.state||(plan?.active?'Programado':'Sin configurar')
+ const next=!plan?'—':!plan.active?'Pausado':plan.live!==+live?'Reconfirmar modo':stamp(plan.due)
+ if(filter!=='Todos'&&filter!==status)return ''
+ return '<tr><td>'+btn(person(c),'openCase('+i+')','link')+'</td><td><span class="badge">'+status+'</span><br><small>'+(recent?recent.kind+' · '+stamp(recent.created):'')+'</small></td><td>'+next+'<br><small>'+(plan?'Cada '+plan.period+' días':'')+'</small></td><td>'+(last?'<b>'+last.total+'</b> / 27'+(delta===null?'':' · '+(delta>0?'+':'')+delta)+'<br><small>'+stamp(last.at)+'</small>':'—')+'</td><td>'+btn(plan?'Editar':'Programar','configure('+i+')')+'</td></tr>'
+ }).join('')
+ $('detail').innerHTML='<div class="row"><h1>Seguimientos</h1><small>PHQ-9 · Hora de Uruguay</small></div><p class="notice">'+(trackingError?'Sin conexión. Mostrando la última información disponible.':live?'SMTP habilitado · Los envíos saldrán por correo.':'Simulación · No salen correos. Abrí el formulario desde el historial para probar el recorrido.')+'</p><section><div class="row"><h2>Pacientes</h2><select aria-label="Filtrar por estado" onchange="filter=this.value;trackingView()">'+['Todos','Programado','Pendiente','Respondido','Sin respuesta','Error de envío','Sin configurar'].map(f=>'<option '+(f===filter?'selected':'')+'>'+f+'</option>').join('')+'</select></div><div class="scroll"><table><tr><th>Paciente</th><th>Último envío</th><th>Próximo envío</th><th>Último PHQ-9 · Δ</th><th></th></tr>'+ (rows||'<tr><td colspan="5">Sin coincidencias</td></tr>')+'</table></div><small>Δ compara las dos últimas respuestas recibidas. El historial simulado inicial queda fuera del cálculo.</small></section><section><h2>Historial de envíos</h2><div class="scroll"><table>'+history.map(r=>'<tr><td>'+esc(directory[r.id]||r.id)+'</td><td>'+stamp(r.created)+' · '+r.kind+'</td><td>'+r.state+(r.reminder?' · Recordatorio '+r.reminder:'')+'</td><td>'+(r.url?'<a href="'+esc(r.url)+'" target="_blank" rel="noopener">Abrir formulario ↗</a>':r.at?r.total+'/27 · '+stamp(r.at):'—')+'</td></tr>').join('')+'</table></div>'+(history.length?'':'<p>Acá aparecerán los envíos programados y los QR generados.</p>')+'</section>'
+}
+async function refreshTracking(){
+ if(!onlineDemo||mode!==2&&!(mode<2&&tab===3))return
+ try{
+ const r=await fetch('/tracking',{signal:AbortSignal.timeout(4500)})
+ if(!r.ok)throw Error()
+ const data=await r.json(),key=JSON.stringify(data)
+ if(mode!==2&&!(mode<2&&tab===3))return
+ if(trackingError||key!==lastTracking){trackingError=false;tracking=data;lastTracking=key;if(mode===2)trackingView();else render()}
+ }catch{trackingError=true;if(mode===2)trackingView()}
+}
+async function configure(i){
+ const id=cases[i].id,plan=tracking.plans.find(x=>x.id===id),live=tracking.live
+ $('editor').innerHTML='Cargando…';modal.showModal()
+ try{
+ const r=await fetch('/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})})
+ const {email}=await r.json()
+ $('editor').innerHTML='<div class="row"><h2>Seguimiento · '+person(cases[i])+' · '+id+'</h2>'+btn('Cerrar','modal.close()')+'</div><form id="planForm"><label>Correo de destino<input required type="email" id="address" autocomplete="off" placeholder="nombre@ejemplo.com" value="'+esc(email)+'"></label><div class="row"><label>Próximo envío · Uruguay<input id="due" required type="datetime-local" value="'+localDate(plan?.due||Date.now()+3600000)+'"></label><label>Frecuencia<br><select id="period">'+[7,14,28].map(n=>'<option value="'+n+'" '+((plan?.period??14)===n?'selected':'')+'>Cada '+n+' días</option>').join('')+'</select></label></div><label><input type="checkbox" id="remind" '+(plan?.remind===0?'':'checked')+'> Recordar a las 24 h si sigue pendiente</label><label><input type="checkbox" id="active" '+(plan?.active===0?'':'checked')+'> Programación activa</label><p>El enlace vence a las 72 h. Pausar cancela los enlaces de correo pendientes. El servidor debe permanecer encendido.</p>'+(live?'<label><input type="checkbox" id="confirmLive"> Confirmo el envío real a esta dirección</label>':'<p>Modo simulación · Usá un correo ficticio.</p>')+'<p role="alert" id="error"></p><div class="row"><button class="primary">Guardar</button><button name="now">Enviar ahora y programar</button></div></form><small>Demo sin diagnóstico ni atención de urgencias.</small>'
+ $('planForm').onsubmit=async e=>{
+ e.preventDefault()
+ const active=$('active').checked,now=e.submitter?.name==='now',due=now?Date.now():Date.parse($('due').value+':00-03:00')
+ if(now&&!active||active&&!now&&due<Date.now()||active&&live&&!$('confirmLive').checked){$('error').textContent='Verificá la fecha futura, la activación y la confirmación del envío.';return}
+ const body={id,email:$('address').value.trim(),period:+$('period').value,remind:$('remind').checked,active,due,confirmLive:!!$('confirmLive')?.checked}
+ for(const b of e.target.querySelectorAll('button'))b.disabled=true
+ try{
+ const result=await fetch('/plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+ if(!result.ok)throw Error()
+ cases[i].email=body.email;if(cases[i].buffers?.[6])cases[i].buffers[6].email=body.email;modal.close();await refreshTracking()
+ }catch{$('error').textContent='No se pudo guardar. Revisá la dirección y la conexión.';for(const b of e.target.querySelectorAll('button'))b.disabled=false}
+ }
+ }catch{$('editor').innerHTML='No se pudo abrir la configuración.'+btn('Cerrar','modal.close()')}
+}
+
+const sections=['Resumen','Historia clínica','Evoluciones','Seguimiento','Mapa de relaciones','Documentos','Datos personales']
+const connected=typeof location!=='undefined'&&location.protocol==='http:'
+const rawName=c=>directory[c.id]||c.id
+function flash(text){
+ const el=document.createElement('div');el.className='toast';el.role='status';el.textContent=text
+ document.body.append(el);setTimeout(()=>el.remove(),4500)
+}
+async function postProfile(action,data,id){
+ const response=await fetch('/profile',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,id,...data})})
+ if(!response.ok)throw Error()
+ return response.json()
+}
+function registerCase(id,fields){
+ let c=cases.find(x=>x.id===id)
+ if(!c){
+ c={id,fresh:true,q:[],is:[],time:'',draft:'',notes:[],seen:false,plan:'Completar el motivo de consulta y acordar los primeros objetivos.'}
+ cases.push(c)
+ }
+ if(fields.name)directory[id]=fields.name
+ Object.assign(c,fields)
+ if(fields.notes)c.notes.forEach(n=>n.date=stamp(n.at))
+ return c
+}
+async function boot(){
+ if(!connected){render();return}
+ try{
+ const r=await fetch('/profiles')
+ if(!r.ok)throw Error()
+ for(const [id,fields] of Object.entries(await r.json()))registerCase(id,fields)
+ await loadSchedule();render();syncPanel()
+ }catch{$('detail').innerHTML='<section>No pudimos cargar las fichas. '+btn('Reintentar','boot()')+'</section>'}
+}
+function navigate(i){
+ tab=i;render()
+ if(i===3&&connected)refreshTracking()
+}
+function sheet(){
+ const last=p.notes[0]?.date||(!p.fresh?'8 dic':'')
+ return '<div class="row head"><div class="row">'+initials(p)+'<div><h1>'+person(p)+'</h1><small>'+p.id+' · '+nextLabel(p)+(last?' · Última evolución '+last:'')+'</small></div></div><div class="tools">'+btn('＋ Agendar sesión','bookSession()')+btn(p.draft?'Continuar nota':'＋ Nueva nota','edit()','primary')+'</div></div><div class="tabs">'+sections.map((s,i)=>btn(s,'navigate('+i+')',tab===i?'chosen':'')).join('')+'</div>'+(tab===0?patientAgenda():'')+[overview,clinical,historyView,personalTracking,mapView,documentsView,personal][tab]()
+}
+function overview(){
+ const focus=p.clinical?.next||p.notes[0]?.body||p.clinical?.reason||p.plan
+ const path=p.notes.find(n=>n.path)?.path||p.path
+ const fromNote=!p.clinical?.next&&p.notes.length
+ const title=fromNote?'Última evolución':!p.clinical?.next&&p.clinical?.reason?'Motivo de consulta':'Para retomar'
+ const preview=path?'<div class="miniPath">'+path.map(t=>'<b>'+esc(t)+'</b>').join('<span>→</span>')+'</div>':'<p>Agregá una secuencia al revisar una evolución.</p>'
+ const prompt='<div class="grid recap"><section><h3>'+title+'</h3><p class="entry">'+esc(focus)+'</p>'+btn(fromNote?'Ver evoluciones →':'Historia clínica →',fromNote?'navigate(2)':'navigate(1)','link')+'</section><section class="mapPreview"><h3>Mapa de relaciones</h3>'+preview+btn('Abrir mapa →','navigate(4)','link')+'</section></div>'
+ if(p.fresh&&!p.records?.length&&(p.notes.length||p.clinical))return prompt+'<section><h2>Seguimiento</h2><p>Aún no hay respuestas del paciente.</p>'+btn('Abrir seguimiento','navigate(3)','primary')+'</section>'
+ if(p.fresh&&!p.records?.length)return '<section><h2>Primeros pasos</h2><p>Podés empezar con una nota o registrar el motivo de consulta. Los datos de contacto son opcionales.</p><div class="row start">'+btn('Completar historia','navigate(1)','primary')+btn('Configurar seguimiento','navigate(3)')+'</div></section>'+prompt
+ return prompt+summary()
+}
+function inputField(label,name,value='',type='text',extra=''){
+ return '<label>'+label+'<input type="'+type+'" name="'+name+'" value="'+esc(value)+'" '+extra+'></label>'
+}
+function identityFields(c){
+ return inputField('Nombre y apellido','name',c?rawName(c):'','text','required maxlength="90" autocomplete="off"')+inputField('Correo para seguimientos · opcional','email',c?.email,'email','maxlength="254"')
+}
+function newPatient(){
+ if(!connected){flash('Abrí el panel desde Iniciar.cmd para guardar pacientes.');return}
+ $('editor').innerHTML='<div class="row"><h2>Nuevo paciente</h2>'+btn('Cerrar','modal.close()')+'</div><form onsubmit="saveFields(event,0)">'+identityFields()+'<p id="similar"></p><small>Usá datos ficticios. Crear la ficha no envía correos. Sin diagnóstico ni atención de urgencias.</small><div class="row actions"><button class="primary">Crear ficha</button><button name="note">Crear y escribir nota</button></div><p role="alert"></p></form>'
+ modal.showModal()
+ const field=$('editor').querySelector('input')
+ field.focus()
+ field.oninput=()=>{$('similar').textContent=cases.some(c=>normalizeName(rawName(c))===normalizeName(field.value.trim()))?'Ya existe una ficha con este nombre. Verificá si es la misma persona.':''}
+}
+function personal(){
+ return '<section><h2>Datos personales</h2><p>Solo para identificar y contactar al paciente. Si cambiás el correo, se pausa su programación.</p><form onsubmit="saveFields(event,6)">'+identityFields(p)+'<div class="pair">'+inputField('Teléfono','phone',p.phone,'tel','maxlength="40"')+inputField('Fecha de nacimiento','birth',p.birth,'date','max="'+new Date().toISOString().slice(0,10)+'"')+'</div>'+submitFields()+'</form></section>'
+}
+function submitFields(){return '<div class="row"><button class="primary">Guardar cambios</button><small role="alert"></small></div>'}
+function clinical(){
+ const fields={reason:'Motivo de consulta',background:'Antecedentes relevantes',goals:'Objetivos acordados',next:'Para retomar en la próxima sesión'}
+ return '<section><h2>Historia clínica</h2><p>Completá solo lo relevante. Lo que escribas en el último campo aparecerá en el resumen.</p><form onsubmit="saveFields(event,1)" class="clinical">'+Object.entries(fields).map(([key,label])=>'<label>'+label+'<textarea maxlength="10000" name="'+key+'">'+esc(p.clinical?.[key]||'')+'</textarea></label>').join('')+submitFields()+'</form></section>'
+}
+async function saveFields(e,kind){
+ e.preventDefault()
+ const form=e.target,c=p,fields=Object.fromEntries(new FormData(form)),note=e.submitter?.name==='note'
+ for(const key in fields)fields[key]=fields[key].trim()
+ const error=form.querySelector('[role=alert]')
+ if(kind!==1&&!fields.name){error.textContent='Ingresá un nombre.';return}
+ if(kind===0)Object.assign(fields,{birth:'',phone:''})
+ const buttons=form.querySelectorAll('button')
+ buttons.forEach(b=>b.disabled=true)
+ try{
+ const {id,paused}=await postProfile(kind===0?'create':kind===1?'clinical':'personal',fields,c?.id)
+ const saved=registerCase(id,kind===1?{clinical:fields}:fields)
+ if(!kind){modal.close();go(cases.indexOf(saved));if(note)edit()}
+ else if(c===p&&tab===kind){if(c.buffers)delete c.buffers[kind];render()}
+ flash(paused?'Datos guardados. Seguimiento pausado.':kind?'Cambios guardados':'Ficha creada')
+ }catch{error.textContent='No se pudo guardar. Revisá los datos y la conexión.'}
+ finally{buttons.forEach(b=>b.disabled=false)}
+}
+function personalTracking(){
+ if(!connected)return '<section>Iniciá el panel local para programar envíos.</section>'
+ const plan=tracking.plans.find(x=>x.id===p.id),rows=tracking.history.filter(x=>x.id===p.id)
+ return '<section><div class="row"><h2>PHQ-9 por correo</h2>'+btn(plan?'Editar programación':'Programar correo','configure('+cases.indexOf(p)+')','primary')+'</div><p>'+(plan?(plan.active?(plan.live===+tracking.live?'Próximo envío '+stamp(plan.due)+' · Cada '+plan.period+' días':'Reconfirmar modo'):'Envíos pausados'):'Sin programación')+'</p><small>'+(trackingError?'Sin conexión':tracking.live?'SMTP activo':'Simulación · No salen correos')+'</small>'+rows.map(r=>'<p>'+stamp(r.created)+' · '+r.kind+' · '+r.state+(r.url?' · <a target="_blank" rel="noopener" href="'+esc(r.url)+'">Abrir formulario</a>':'')+'</p>').join('')+'</section>'+widget()
+}
+function documentsView(){
+ return '<section><h2>Documentos</h2><p>PDF de hasta 5 MB. Usá solo documentos ficticios sin identificadores.</p><label class="upload">Adjuntar PDF<input type="file" accept=".pdf,application/pdf" onchange="uploadPDF(this)"></label><p role="alert" id="uploadStatus"></p>'+(p.docs?.map(d=>'<div class="row file"><div>'+esc(d.title)+'<br><small>'+stamp(d.at)+'</small></div><a download="documento.pdf" href="/file/'+p.id+'/'+d.num+'">Descargar</a></div>').join('')||'<p>Todavía no hay documentos.</p>')+'</section>'
+}
+async function uploadPDF(input){
+ const c=p,file=input.files[0],status=$('uploadStatus')
+ if(!file)return
+ input.disabled=true;status.textContent='Guardando…'
+ try{
+ if(file.size>5242880)throw Error()
+ const base64=await new Promise((ok,no)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result.split(',')[1]);reader.onerror=no;reader.readAsDataURL(file)})
+ const doc=await postProfile('document',{title:file.name,base64},c.id)
+ ;(c.docs??=[]).unshift(doc)
+ if(p===c&&tab===5)render()
+ flash('Documento adjuntado')
+ }catch{status.textContent='No se pudo guardar. Verificá que sea un PDF de hasta 5 MB.';input.disabled=false;input.value=''}
+}
+function restoreFields(){
+ if(typeof document.querySelectorAll!=='function'||![1,6].includes(tab))return
+ const form=$('detail').querySelector('form')
+ if(!form)return
+ const c=p,key=tab
+ c.buffers??={}
+ const warn=()=>form.querySelector('[role=alert]').textContent='Borrador · Guardá antes de recargar'
+ if(c.buffers[key]){
+ for(const [name,value] of Object.entries(c.buffers[key]))form.elements.namedItem(name).value=value
+ warn()
+ }
+ form.oninput=()=>{c.buffers[key]=Object.fromEntries(new FormData(form));warn()}
+}
+
+let calendar={version:0,rows:[]},dayCursor,booking=null
+const DAY=86400000,MIN=60000
+const uy=t=>new Date(t-10800000).toISOString()
+const ymd=t=>uy(t).slice(0,10)
+const hm=t=>uy(t).slice(11,16)
+const midnight=d=>Date.parse(d+'T00:00:00-03:00')
+const today=()=>midnight(ymd(Date.now()))
+const dayName=(t,long=false)=>new Date(t).toLocaleDateString('es-UY',{timeZone:'America/Montevideo',weekday:long?'long':'short',day:'numeric',month:long?'long':'short',year:long?'numeric':undefined})
+const onDay=t=>calendar.rows.filter(r=>ymd(r.start)===ymd(t))
+const upcoming=c=>calendar.rows.filter(r=>r.id===c.id&&r.start+r.minutes*MIN>Date.now())
+const labelTime=t=>(ymd(t)===ymd(Date.now())?'Hoy':dayName(t))+' · '+hm(t)
+const nextLabel=c=>{const r=upcoming(c)[0];return r?labelTime(r.start):'Sin próxima sesión'}
+const clientFor=r=>cases.find(c=>c.id===r.id)||{id:r.id}
+const periodLabel=n=>({7:'Semanal',14:'Cada 2 semanas',28:'Cada 4 semanas'}[n]||'Consulta única')
+const futureRows=r=>r.series?calendar.rows.filter(x=>x.series===r.series&&x.seq>=r.seq):[r]
+async function loadSchedule(){
+ if(!connected)return
+ const res=await fetch('/calendar')
+ if(!res.ok)throw Error()
+ const data=await res.json()
+ if(data.version>calendar.version)calendar=data
+}
+function showDay(t){
+ if(!Number.isFinite(t))return
+ dayCursor=t;mode=4;query='';render()
+}
+function appointmentRow(r,patient=false){
+ const c=clientFor(r),idx=cases.indexOf(c),ended=r.start+r.minutes*MIN<=Date.now()
+ const title=patient?dayName(r.start,true):idx>=0?btn(person(c),'go('+idx+')','link'):esc(r.id)
+ return '<div class="visit '+(ended?'elapsed':'')+'"><div class="timebox">'+hm(r.start)+'<small>'+hm(r.start+r.minutes*MIN)+'</small></div><div class="visitTitle">'+title+'<small>'+r.minutes+' min · '+periodLabel(r.period)+(ended?' · Pasada':'')+'</small></div><div class="tools">'+(!patient&&idx>=0?btn('Nota','go('+idx+');edit()','link'):'')+(ended?'':btn('Reagendar','bookSession('+r.num+')')+btn('Cancelar','cancelSession('+r.num+')','danger'))+'</div></div>'
+}
+function calendarView(){
+ const d=dayCursor??today(),monday=d-((new Date(d).getUTCDay()+6)%7)*DAY,rows=onDay(d)
+ const week=Array.from({length:7},(_,i)=>{
+ const t=monday+i*DAY,n=onDay(t).length
+ return btn('<small>'+['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'][i]+'</small><b>'+new Date(t).getUTCDate()+'</b><small>'+ (n?n+' cita'+(n===1?'':'s'):'Libre')+'</small>','showDay('+t+')',(t===d?'picked ':'')+(t===today()?'current':''))
+ }).join('')
+ $('detail').innerHTML='<div class="row"><div><h1>Agenda</h1><p>Hora de Uruguay · '+dayName(d,true)+'</p></div>'+btn('＋ Agendar sesión','bookSession(0,true)','primary')+'</div><section class="planner"><div class="row"><div class="tools">'+btn('‹','showDay('+(d-7*DAY)+')')+btn('Hoy','showDay(today())')+btn('›','showDay('+(d+7*DAY)+')')+'</div><input aria-label="Ir a fecha" type="date" value="'+ymd(d)+'" min="2000-01-01" max="2099-12-31" onchange="showDay(midnight(this.value))"></div><div class="week">'+week+'</div><h2>'+rows.length+' '+(rows.length===1?'sesión':'sesiones')+'</h2>'+rows.map(r=>appointmentRow(r)).join('')+(rows.length?'':'<p>No hay consultas agendadas para este día.</p>')+'</section>'
+}
+function patientAgenda(){
+ const rows=upcoming(p)
+ if(!rows.length)return ''
+ return '<section class="appointments"><small>Próxima sesión</small>'+appointmentRow(rows[0],true)+(rows.length>1?'<details><summary>Ver '+(rows.length-1)+' más</summary>'+rows.slice(1).map(r=>appointmentRow(r,true)).join('')+'</details>':'')+'</section>'
+}
+function suggest(d,minutes,skip=[],offsets=[0]){
+ const free=[]
+ for(let t=d+8*60*MIN;t+minutes*MIN<=d+20*60*MIN;t+=30*MIN){
+ if(t<=Date.now()||offsets.some(delta=>calendar.rows.some(r=>!skip.includes(r.num)&&t+delta<r.start+r.minutes*MIN&&t+delta+minutes*MIN>r.start)))continue
+ free.push(t)
+ }
+ return free
+}
+function pickSlot(t){$('sessionDate').value=ymd(t);$('sessionTime').value=hm(t);bookingPreview()}
+function bookingPreview(){
+ const d=midnight($('sessionDate').value),m=+$('minutes').value,r=booking.row
+ const repeat=+$('repeat')?.value||0
+ if($('repeat')){$('repeatCount').hidden=!repeat;$('count').disabled=!repeat}
+ if(!Number.isFinite(d)||m<10||m>240)return
+ const future=$('scope')?.value==='future'
+ const affected=r?(future?futureRows(r):[r]):[]
+ const size=repeat?Math.min(52,Math.max(1,Math.floor(+$('count').value))):1
+ const offsets=r?affected.map(x=>x.start-r.start):Array.from({length:size},(_,i)=>i*repeat*DAY)
+ $('slotTitle').textContent=offsets.length>1?'Horarios libres en todas las fechas':'Horarios libres para ese día'
+ const slots=suggest(d,m,affected.map(x=>x.num),offsets)
+ const time=$('sessionTime').value
+ const start=Date.parse(ymd(d)+'T'+time+':00-03:00')
+ const count=repeat?+$('count').value:1
+ $('slots').innerHTML=slots.length?slots.slice(0,6).map(t=>btn(hm(t),'pickSlot('+t+')',t===start?'chosen':'')).join(''):'Sin sugerencias entre las 8 y las 20 h.'
+ const end=r?start+affected.at(-1).start-r.start:start+(count-1)*repeat*DAY
+ const n=r?affected.length:count
+ $('bookingInfo').textContent=Number.isFinite(start)&&n>0&&n<=52?(n===1?'Una sesión':n+' sesiones · Última el '+dayName(end,true))+' · '+hm(start)+' a '+hm(start+m*MIN):''
+ $('bookingError').textContent=''
+}
+function scopeSelect(r){
+ const n=r?futureRows(r).length:0
+ return n>1?'<label>Aplicar a<select id="scope"><option value="one">Solo esta sesión</option><option value="future">Esta y las siguientes ('+n+')</option></select></label>':''
+}
+function bookingDialog(title,fields,button,danger=false){
+ $('editor').innerHTML='<div class="row"><h2>'+title+'</h2>'+btn('Cerrar','modal.close()')+'</div><form id="booking">'+fields+'<p role="alert" id="bookingError"></p><button class="'+(danger?'destructive':'primary')+'" type="submit">'+button+'</button></form><small>Hora de Uruguay · Sin avisos automáticos al paciente. Demo sin diagnóstico ni atención de urgencias.</small>'
+ $('booking').onsubmit=e=>{e.preventDefault();commitBooking()}
+ modal.showModal()
+}
+function bookSession(num=0,fromDay=false){
+ if(!connected){flash('Iniciá Pulso desde Iniciar.cmd para agendar.');return}
+ const r=calendar.rows.find(x=>x.num===num),c=r?clientFor(r):p
+ booking={action:r?'move':'create',id:c?.id,row:r,revision:calendar.version}
+ let d=Math.max(today(),fromDay?dayCursor??today():today())
+ const m=r?.minutes||50
+ let start=r?.start||suggest(d,m)[0]
+ if(!start){d+=DAY;start=suggest(d,m)[0]||d+9*60*MIN}
+ const who=fromDay?'<label>Paciente<select id="sessionPatient" required><option value="">Elegí un paciente</option>'+cases.map(x=>'<option value="'+x.id+'">'+person(x)+' · '+x.id+'</option>').join('')+'</select></label>':'<p><b>'+person(c)+'</b> · '+c.id+'</p>'
+ bookingDialog(r?'Reagendar sesión':'Agendar sesión',who+(r?'<p>Actual · '+labelTime(r.start)+'</p>':'')+'<div class="sessionFields"><label>Fecha<input type="date" id="sessionDate" min="'+ymd(today())+'" max="2099-12-31" value="'+ymd(start)+'" required></label><label>Hora<input type="time" id="sessionTime" value="'+hm(start)+'" required></label><label>Minutos<input type="number" id="minutes" value="'+m+'" min="10" max="240" required></label></div><small id="slotTitle">Horarios libres para ese día</small><div class="tools" id="slots"></div>'+(r?scopeSelect(r):'<div class="pair"><label>Repetición<select id="repeat"><option value="0">No se repite</option><option value="7">Semanal</option><option value="14">Cada 2 semanas</option><option value="28">Cada 4 semanas</option></select></label><label id="repeatCount" hidden>Total de sesiones<input id="count" type="number" min="2" max="52" value="4"></label></div>')+'<p id="bookingInfo"></p>',r?'Guardar cambio':'Confirmar reserva')
+ $('booking').oninput=bookingPreview
+ bookingPreview()
+}
+function cancelSession(num){
+ const row=calendar.rows.find(r=>r.num===num)
+ booking={row,id:row.id,action:'cancel',revision:calendar.version}
+ bookingDialog('Cancelar sesión','<p><b>'+person(clientFor(row))+'</b> · '+labelTime(row.start)+'</p>'+scopeSelect(row)+'<p>El horario quedará libre. Se conservarán las notas y la historia clínica.</p>','Confirmar cancelación',true)
+}
+async function commitBooking(restore){
+ const b=restore||booking
+ const data={action:b.action,id:b.id,revision:b.revision,num:b.row?.num,undo:b.undo}
+ if(!restore){
+ data.scope=$('scope')?.value||'one'
+ if(b.action!=='cancel'){
+ data.id=$('sessionPatient')?.value||b.id
+ data.start=Date.parse($('sessionDate').value+'T'+$('sessionTime').value+':00-03:00')
+ data.minutes=+$('minutes').value
+ data.period=+$('repeat')?.value||0
+ data.count=data.period?+$('count').value:1
+ }
+ $('booking').querySelector('[type=submit]').disabled=true
+ }
+ try{
+ const response=await fetch('/calendar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+ if(!response.ok)throw Error()
+ const result=await response.json()
+ calendar={rows:result.rows,version:result.version}
+ if(result.error){
+ const msg=result.error+(result.conflict?' '+dayName(result.conflict.start,true)+' · '+hm(result.conflict.start)+' a '+hm(result.conflict.start+result.conflict.minutes*MIN):'')
+ if(restore)flash(msg)
+ else{b.revision=result.version;$('bookingError').textContent=msg}
+ return
+ }
+ if(!restore)modal.close()
+ if(mode===4&&data.start)dayCursor=midnight(ymd(data.start))
+ render()
+ if(result.undo){
+ const toast=document.createElement('div');toast.className='toast tools';toast.role='status'
+ toast.textContent=result.affected===1?'Sesión cancelada':result.affected+' sesiones canceladas'
+ const undo=document.createElement('button');undo.textContent='Deshacer'
+ undo.onclick=()=>{toast.remove();commitBooking({action:'restore',undo:result.undo,id:data.id,revision:result.version})}
+ toast.append(undo);document.body.append(toast);setTimeout(()=>toast.remove(),12000)
+ }else flash(restore?'Reserva restaurada':result.affected===1?'Sesión guardada':result.affected+' sesiones guardadas')
+ }catch{if(restore)flash('No se pudo restaurar. Revisá la agenda.');else $('bookingError').textContent='No pudimos confirmar. Revisá la conexión y la agenda.'}
+ finally{if(!restore&&$('booking'))$('booking').querySelector('[type=submit]').disabled=false}
+}
+
+const directory={
+ 'PAC-014':'Lucía Pereira','PAC-028':'Martín Silva','PAC-037':'Valentina Castro',
+ 'PAC-042':'Joaquín Méndez','PAC-056':'Camila Rodríguez','PAC-063':'Diego Fernández'
+}
+const person=c=>esc(rawName(c))
+const normalizeName=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+const matches=c=>normalizeName(rawName(c)+' '+c.id).includes(normalizeName(query))
+const initials=c=>'<span class="portrait shade'+cases.indexOf(c)+'">'+esc(rawName(c).split(/\s+/).slice(0,2).map(x=>x[0]).join(''))+'</span>'
+const statusFor=c=>c.records?.some(r=>r.answers[8])&&pending(c)?'Revisar ítem 9':c.draft?'Borrador en curso':pending(c)?(c.records?.length?'Nueva respuesta':c.is[11]==null?'Faltan registros':'Cambio por revisar'):c.notes.length?'Nota confirmada':c.seen?'Revisado':c.fresh?'Sin mediciones':'Al día'
+let group='Todos',compactPatients=false
+const patientFilters=[
+ ['Todos',()=>true],
+ ['Por revisar',c=>pending(c)],
+ ['Con borrador',c=>!!c.draft]
+]
+function clearPatients(){
+ group='Todos'
+ query=$('lookup').value=''
+ cards()
+ $('lookup').focus()
+}
+function home(){
+ $('detail').innerHTML='<div class="row"><div><h1>Mis pacientes</h1><p>'+dayName(today(),true)+' · '+onDay(today()).length+' consultas hoy · '+cases.filter(pending).length+' por revisar</p></div><input id="lookup" type="search" aria-label="Buscar paciente" placeholder="Buscar por nombre o código" value="'+esc(query)+'" oninput="query=this.value.trim();cards()">'+btn('＋ Nuevo paciente','newPatient()','primary')+'</div><div class="directoryTools"><div class="row" id="filters" role="group" aria-label="Filtrar pacientes">'+patientFilters.map(([label],i)=>'<button id="filter'+i+'" onclick="group=patientFilters['+i+'][0];cards()">'+label+' <span id="count'+i+'"></span></button>').join('')+'</div><div class="views" role="group" aria-label="Vista de pacientes"><button id="tilesView" onclick="compactPatients=false;cards()"><svg aria-hidden="true" width="16" height="16" fill="currentColor"><path d="M1 1h6v6H1zm8 0h6v6H9zM1 9h6v6H1zm8 0h6v6H9z"/></svg>Tarjetas</button><button id="listView" onclick="compactPatients=true;cards()"><svg aria-hidden="true" width="16" height="16" stroke="currentColor" stroke-width="2"><path d="M1 3h2m2 0h10M1 8h2m2 0h10M1 13h2m2 0h10"/></svg>Lista</button></div></div><div id="cards"></div>'
+ cards()
+}
+function cards(){
+ const found=cases.map((c,i)=>({c,i})).filter(({c})=>matches(c))
+ let visible=[]
+ patientFilters.forEach(([label,test],i)=>{
+   const rows=found.filter(({c})=>test(c))
+   $('count'+i).textContent=rows.length
+   $('filter'+i).ariaPressed=String(group===label)
+   if(group===label)visible=rows
+ })
+ $('tilesView').ariaPressed=String(!compactPatients)
+ $('listView').ariaPressed=String(compactPatients)
+ $('cards').className=compactPatients?'compact':''
+ $('cards').innerHTML=visible.map(({c,i})=>{
+ const records=c.records||[],last=records.at(-1)
+ const focus=c.notes.length?c.notes[0].body:c.clinical?.next||c.plan
+ return '<section class="profile"><div class="row">'+initials(c)+'<div class="identity">'+btn(person(c),'go('+i+')','link')+'<small>'+esc(c.id)+' · '+nextLabel(c)+'</small></div></div><div class="row"><span class="badge '+(pending(c)?'attention':'')+'">'+statusFor(c)+'</span><small>PHQ-9 · '+(last||!c.fresh?(last?.total??c.q[11])+'/27':'—')+'</small></div><div class="focus"><small>'+(c.notes.length?'Última evolución':'Para retomar')+'</small><p>'+esc(focus)+'</p></div><div class="row">'+btn('Abrir ficha →','go('+i+')','link')+btn(c.draft?'Continuar nota':'＋ Nota','go('+i+');edit()')+'</div></section>'
+ }).join('')||'<section class="emptyPatients"><h2 role="status">Sin coincidencias</h2><p>Probá con otro nombre, código o filtro.</p>'+btn('Ver todos los pacientes','clearPatients()')+'</section>'
+}
+function go(i){mode=0;query='';choose(i)}
+const $=id=>document.getElementById(id), modal=document.querySelector('dialog')
+let p=cases[0],tab=0,mode=3,weeks=8,query=''
+const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const fmt=v=>v==null?'Sin datos':(v/100).toFixed(2).replace('.',',')
+function change(c){
+ const count=c.records?.length
+ if(count){
+ const check=c.records.some(r=>r.answers[8]>0)
+ return (check?'Revisar ítem 9 en el desglose · ':'')+'Formulario recibido · Último PHQ-9 '+c.records.at(-1).total+'/27'
+ }
+ if(c.fresh)return ''
+ if(c.is[11]==null)return 'Sin registros de actividad en las últimas dos semanas.'
+ const a=c.q[11]-c.q[9],b=c.is[11]-c.is[9]
+ return [a>=4?'PHQ-9 subió '+a+' puntos':'',b<=-15?'IS bajó '+fmt(-b):''].filter(Boolean).join(' y ')
+}
+const pending=c=>change(c)&&!c.seen
+const btn=(s,f,k='')=>'<button type="button" class="'+k+'" onclick="'+f+'">'+s+'</button>'
+function list(){
+ $('list').innerHTML=cases.map((c,i)=>((mode===1&&!pending(c))||!matches(c))?'':btn('<time>'+(upcoming(c)[0]?hm(upcoming(c)[0].start):'—')+'</time><div>'+person(c)+'<small>'+statusFor(c)+'</small></div>'+(pending(c)?'<i class="dot"></i>':''),'choose('+i+')','patient '+(p===c?'chosen':''))).join('')||'<p>Sin resultados</p>'
+}
+function choose(i){p=cases[i];tab=0;render()}
+function switchMode(i){mode=i;query='';if(i===4){showDay(today());return}if(i===3){group="Todos";render();return}if(i===2){render();refreshTracking();return}choose(i?cases.findIndex(pending):0)}
+function render(){
+ $('menu').innerHTML=[[3,'Pacientes'],[4,'Agenda'],[1,'Por revisar · '+cases.filter(pending).length],[2,'Seguimientos']].map(([i,s])=>btn(s,'switchMode('+i+')',(mode===0?3:mode)===i?'chosen':'')).join('')
+ $('agenda').hidden=mode>=2
+ if(mode===4){calendarView();return}
+ if(mode===3){home();return}
+ if(mode===2){trackingView();return}
+ $('agenda').innerHTML='<h2>'+(mode?'Por revisar':'Pacientes')+'</h2><p>'+dayName(today(),true)+'</p><input aria-label="Nombre o código" placeholder="Nombre o código…" value="'+esc(query)+'" oninput="query=this.value.trim();list()"><div id="list"></div>'
+ list()
+ if(!p){$('detail').innerHTML='<section>Sin cambios pendientes.</section>';return}
+ $('detail').innerHTML=sheet();restoreFields()
+ if(tab===4&&typeof ResizeObserver!=='undefined')mountRelations()
+ if(typeof document.querySelectorAll==='function')for(const el of document.querySelectorAll('.trajectory'))el.scrollLeft=el.scrollWidth
+}
+function points(){
+ const fixed=p.fresh?[]:dates.map((label,i)=>({label,q:p.q[i],is:p.is[i],at:Date.UTC(2026,11,22-7*(11-i),3)})).slice(-weeks)
+ return fixed.concat((p.records||[]).map(r=>({label:stamp(r.at),q:r.total,is:null,at:r.at,received:true}))).sort((a,b)=>a.at-b.at)
+}
+function summary(){
+ return (pending(p)?'<div class="notice row"><div><b>Cambios desde la última sesión</b><br>'+change(p)+'</div>'+btn('Marcar revisado','review()')+'</div>':'')+
+ (typeof widget==='function'?widget():'')+'<section><div class="row"><h2>Trayectoria longitudinal</h2><select '+(p.fresh?'hidden':'')+' aria-label="Período" onchange="weeks=+this.value;render()">'+[4,8,12].map(n=>'<option value="'+n+'" '+(weeks===n?'selected':'')+'>Base de '+n+' semanas</option>').join('')+'</select></div><div class="legend"><div><span style="color:#7354bb">● PHQ-9　<b>'+(p.records?.at(-1)?.total??p.q[11])+'</b></span><small>/ 27</small></div><div><span style="color:#08796e">● Estabilidad interdiaria　<b>'+fmt(p.is[11])+'</b></span><small>/ 1</small></div></div>'+chart()+'<details><summary>Ver valores y fuentes</summary><p>'+(p.records?.length?'Puntos llenos del formulario y puntos huecos de la base ficticia. Espaciado por registro, no por duración.':'PHQ-9 e IS simulados.')+' Cada línea usa su propia escala. Los huecos indican falta de medición.</p><table><tr><th>Registro</th><th>PHQ-9</th><th>IS</th></tr>'+points().map(d=>'<tr><td>'+d.label+'</td><td>'+d.q+'</td><td>'+fmt(d.is)+'</td></tr>').join('')+'</table></details></section>'
+}
+function review(){p.seen=true;if(mode)switchMode(1);else render()}
+function chart(){
+ const data=points(),n=data.length
+ let s='<div class="scroll trajectory"><svg style="min-width:'+(Math.max(560,n*62))+'px" class="chart" viewBox="0 0 800 250" role="img" aria-label="PHQ-9 arriba e IS abajo. Valores en la tabla desplegable.">'
+ const x=i=>n===1?400:48+702*i/(n-1)
+ ;[data.map(d=>d.q),data.map(d=>d.is)].forEach((series,j)=>{
+ const color=j?'#08796e':'#7354bb',top=16+j*116,max=j?100:27,y=v=>top+80*(1-v/max)
+ for(let v of [0,j?50:15,max])s+='<path d="M45 '+y(v)+'H755" stroke="#e7eded" stroke-dasharray="4 4"/><text x="2" y="'+(y(v)+4)+'">'+(j?v/100:v)+'</text>'
+ series.forEach((v,i,a)=>{
+ if(!j&&(i===n-1||i%(Math.ceil(n/7))===0&&i<n-1-Math.floor(n/10)))s+='<text x="'+x(i)+'" y="241" text-anchor="middle">'+data[i].label.split(',')[0].slice(0,8)+'</text>'
+ if(v==null)return
+ if(a[i-1]!=null)s+='<path d="M'+x(i-1)+' '+y(a[i-1])+' L'+x(i)+' '+y(v)+'" stroke="'+color+'" stroke-width="3"/>'
+ s+='<circle cx="'+x(i)+'" cy="'+y(v)+'" r="4.5" fill="'+(data[i].received?color:'white')+'" stroke="'+color+'" stroke-width="3"><title>'+data[i].label+' · '+(j?fmt(v):v)+'</title></circle>'
+ })
+ })
+ return s+'</svg></div>'
+}
+const eventKey=s=>s.trim().replace(/\s+/g,' ').normalize('NFC').toLowerCase()
+const shortDay=d=>d.split('-').reverse().join('/')
+function sequences(){
+ const rows=p.notes.filter(n=>n.path).map(n=>({...n,day:n.sessionDay||ymd(n.at)}))
+ if(p.path)rows.push({path:p.path,body:p.note,date:'8 dic',day:'2026-12-08',sample:true})
+ return rows.sort((a,b)=>b.day.localeCompare(a.day))
+}
+function updatePeriod(clear=false){
+ if(clear)$('period').value='all'
+ const custom=$('period').value==='custom'
+ $('bounds').hidden=!custom
+ const start=$('mapFrom').value,end=$('mapTo').value
+ let rows=sequences()
+ if(custom)rows=rows.filter(n=>(!start||n.day>=start)&&(!end||n.day<=end))
+ else if(!clear&&$('period').value!=='all'){
+   const days=new Set([...new Set(rows.map(n=>n.day))].slice(0,Number($('period').value)))
+   rows=rows.filter(n=>days.has(n.day))
+ }
+ $('mapBody').innerHTML=rows.length?relationBody(rows):
+   '<div class="blankMap" role="status">'+(start>end&&end?'La fecha inicial debe ser anterior o igual a la final.':'No hay secuencias en este período.')+btn('Ver todo el historial','updatePeriod(true)','link')+'</div>'
+ mountRelations()
+}
+function chronology(rows){
+ const days=[...new Set(rows.map(n=>n.day))].reverse()
+ const events=new Map()
+ rows.forEach(({path,day},i)=>path.forEach(label=>{
+   const k=eventKey(label)
+   if(!events.has(k))events.set(k,{label,days:new Set(),ids:new Set()})
+   const e=events.get(k)
+   e.days.add(day)
+   e.ids.add(i)
+ }))
+ const recurrent=[...events.values()].filter(e=>e.days.size>1).sort((a,b)=>b.days.size-a.days.size)
+ const dates=days.map(day=>'<th scope="col"><button class="trace" aria-pressed="false" data-rows="'+rows.flatMap((n,i)=>n.day===day?[i]:[]).join(',')+'">'+shortDay(day)+'</button></th>').join('')
+ const tracks=recurrent.map(e=>'<tr><th scope="row"><button class="trace" aria-pressed="false" data-rows="'+[...e.ids].join(',')+'">'+esc(e.label)+' <span>'+e.days.size+'/'+days.length+'</span></button></th>'+
+   days.map(day=>e.days.has(day)?'<td><span aria-label="Registrado" role="img">●</span></td>':'<td aria-label="Sin registro">–</td>').join('')+'</tr>').join('')
+ return '<div class="chronology"><h3>Eventos recurrentes · '+recurrent.length+'</h3><small>Seleccioná una fecha o un evento para destacar sus recorridos. Cada punto indica una fecha con al menos una mención.</small><div class="scroll"><table><thead><tr><th scope="col">Fechas con secuencia</th>'+dates+'</tr></thead><tbody>'+tracks+'</tbody></table></div>'+
+   (!tracks?'<p>Cuando un evento aparezca en dos fechas distintas, vas a ver su recorrido acá.</p>':'')+
+   '<small>Se agrupan textos iguales sin distinguir mayúsculas ni espacios extra. Si falta la fecha de sesión, se usa la de carga.</small></div>'
+}
+function samplePeriods(){
+ return [
+   ['11-03','Pantallas de noche','Acostarse tarde','Se quedó mirando videos y se acostó pasada la medianoche.'],
+   ['11-10','Acostarse tarde','Cansancio','Se durmió tarde y sintió cansancio al levantarse.'],
+   ['11-17','Pantallas de noche','Acostarse tarde','Usó el celular en la cama y retrasó el descanso.'],
+   ['11-24','Acostarse tarde','Cansancio','Después de otra noche corta refirió cansancio durante la mañana.'],
+   ['12-01','Acostarse tarde','Cansancio','Se acostó tarde el domingo y notó cansancio el lunes.'],
+   ['12-08','Pausa al terminar','Caminata','Hizo una pausa al cerrar la computadora y salió a caminar.'],
+   ['12-15','Pausa al terminar','Caminata','Repitió la pausa después del trabajo y caminó por el barrio.'],
+   ['12-22','Pausa al terminar','Caminata','Al cerrar la jornada descansó unos minutos y salió a caminar con una amiga.']
+ ].reverse().map(([d,a,b,body])=>({day:'2026-'+d,path:[a,b],sample:true,body}))
+}
+function openComparison(demo){
+ const rows=demo?samplePeriods():sequences()
+ const days=[...new Set(rows.map(n=>n.day))].reverse()
+ const mid=Math.ceil(days.length/2)
+ const field=(label,id,value)=>'<label>'+label+'<input type="date" id="'+id+'" value="'+(value||'')+'" onchange="refreshComparison()"></label>'
+ const range=(name,id,start,end)=>'<fieldset><legend>'+name+'</legend>'+field('Desde',id+'Start',start)+field('Hasta',id+'End',end)+'</fieldset>'
+ const panel=document.querySelector('.relations')
+ panel.innerHTML='<div class="row"><h2>Comparar períodos</h2>'+btn('← Volver al mapa','navigate(4)','link')+'</div>'+
+   (demo?'<p class="demoFlag">Caso ficticio · 8 sesiones de ejemplo, independientes de la ficha abierta.</p>':'<p>'+person(p)+' · Se usa la fecha de carga si falta la de sesión.</p>')+
+   '<div class="ranges">'+range('A · Anterior','a',days[0],days[mid-1])+range('B · Posterior','b',days[mid],days.length>1?days.at(-1):'')+'</div>'+
+   '<div class="periodTools"><label>Comparar <select id="patternType" onchange="refreshComparison()"><option value="pair">Relaciones consecutivas</option><option value="single">Eventos individuales</option></select></label></div><div id="comparison" data-demo="'+demo+'"></div>'
+ refreshComparison()
+}
+function comparePatterns(rows,split,single){
+ const patterns=new Map(),totals=[new Set(),new Set()]
+ rows.forEach(({day,path},i)=>{
+   const side=day<split?0:1
+   totals[side].add(day)
+   const parts=single?path.map(t=>[t]):path.slice(1).map((t,j)=>[path[j],t])
+   for(const labels of parts){
+     const key=JSON.stringify(labels.map(eventKey))
+     if(!patterns.has(key))patterns.set(key,{labels,dates:[new Set(),new Set()],ids:new Set()})
+     const item=patterns.get(key)
+     item.dates[side].add(day)
+     item.ids.add(i)
+   }
+ })
+ const groups=[[],[],[]]
+ for(const item of patterns.values()){
+   const [a,b]=item.dates.map(set=>set.size)
+   groups[!a?0:b?1:2].push({...item,a,b})
+ }
+ return {groups,counts:totals.map(set=>set.size)}
+}
+function refreshComparison(){
+ const target=$('comparison')
+ const [a,z,b,y]=['aStart','aEnd','bStart','bEnd'].map(id=>$(id).value)
+ const warn=message=>target.innerHTML='<p class="notice" role="status">'+message+'</p>'
+ if(!a||!z||!b||!y)return warn('Completá los dos intervalos. Se necesitan al menos dos fechas con secuencias.')
+ if(a>z||b>y||z>=b)return warn('Revisá las fechas. A debe terminar antes de que empiece B y cada intervalo debe estar en orden.')
+ const rows=(target.dataset.demo==='true'?samplePeriods():sequences()).filter(({day})=>(day>=a&&day<=z)||(day>=b&&day<=y))
+ const {groups,counts}=comparePatterns(rows,b,$('patternType').value==='single')
+ if(counts.includes(0))return warn('Faltan secuencias en '+(!counts[0]&&!counts[1]?'ambos períodos':counts[0]?'B':'A')+'. Ajustá las fechas para poder comparar.')
+ const names=['Aparecen en B','Se mantienen','Sin registro en B']
+ const cards=groups.map((items,i)=>'<div class="patternGroup"><h3>'+names[i]+' · '+items.length+'</h3>'+
+   (items.map(item=>'<button class="trace pattern" data-rows="'+[...item.ids].join(',')+'" aria-pressed="false"><b>'+item.labels.map(esc).join(' → ')+'</b><span>A &nbsp;'+item.a+'/'+counts[0]+'　→　B &nbsp;'+item.b+'/'+counts[1]+'</span></button>').join('')||'<small>Sin coincidencias</small>')+'</div>').join('')
+ const single=$('patternType').value==='single'
+ const pairs=single?comparePatterns(rows,b,false).groups:groups
+ target.innerHTML=(single?'<div class="patternGrid">'+cards+'</div>':'')+
+   connectionMap(pairs,counts)+'<small>Las flechas indican orden temporal. La falta de menciones no confirma que el evento haya cesado.</small>'+sourceList(rows,b)
+ mountRelations()
+}
+function connectionMap(groups,counts){
+ const names=['Aparece en B','Se mantiene','Sin registro en B']
+ const legend=groups.map((g,i)=>'<span class="change'+i+'">'+names[i]+' · '+g.length+'</span>').join('')
+ return '<div class="connectionMap"><h3>Red de eventos</h3><div class="changeLegend">'+legend+'</div>'+
+   '<p>El grosor indica frecuencia. A y B muestran fechas con la relación sobre fechas con secuencias. La línea punteada indica cero registros.</p>'+
+   networkView(groups,counts)+'</div>'
+}
+function networkView(groups,counts){
+ const nodes=new Map(),edges=[]
+ function node(label,ids){
+   const key=eventKey(label)
+   if(!nodes.has(key))nodes.set(key,{index:nodes.size,label,ids:new Set(),degree:0})
+   const n=nodes.get(key)
+   ids.forEach(id=>n.ids.add(id))
+   n.degree++
+   return n.index
+ }
+ groups.forEach((group,status)=>group.forEach(({labels,ids,a,b})=>{
+   const [from,to]=labels.map(label=>node(label,ids))
+   edges.push({from,to,status,ids,labels,values:counts.length===1?[a]:[a,b]})
+ }))
+ const buttons=[...nodes.values()].map(n=>'<button class="trace vertex'+(n.degree>1?' hub':'')+'" data-rows="'+[...n.ids]+'" title="'+esc(n.label)+'" aria-pressed="false"><b>'+esc(n.label)+'</b><small>'+n.ids.size+(n.ids.size===1?' nota':' notas')+'</small></button>').join('')
+ const links=edges.map(({from,to,status,ids,labels,values})=>{
+   const text=values.map((v,i)=>(values.length===1?'':i?'B ':'A ')+v+'/'+counts[i])
+   return '<button class="trace connection change'+status+'" data-from="'+from+'" data-to="'+to+'" data-rows="'+[...ids]+'" data-rates="'+values.map((v,i)=>v/counts[i])+'" aria-pressed="false" aria-label="'+esc(labels.join(' → '))+' · '+text.join(', ')+'">'+text.map(t=>'<span>'+t+'</span>').join('')+'</button>'
+ }).join('')
+ return '<div class="row netTools"><small>Seleccioná un nodo o una conexión para ver sus notas. Arrastrá los nodos para moverlos.</small><div class="tools"><button id="lessZoom" aria-label="Alejar">−</button><button id="moreZoom" aria-label="Acercar">+</button><button id="layoutReset">Reordenar</button></div></div><div class="netWindow"><div class="netSize"><div id="network"><svg aria-hidden="true"></svg>'+links+buttons+'</div></div></div>'
+}
+function arrangeNetwork(nodes,edges){
+ const remaining=new Set(nodes),levels=[]
+ while(remaining.size){
+   let ready=[...remaining].filter(n=>!edges.some(e=>e.to===n&&remaining.has(e.from)))
+   if(!ready.length)ready=[[...remaining][0]]
+   ready.forEach(n=>remaining.delete(n))
+   levels.push(ready)
+ }
+ const height=Math.max(310,Math.max(...levels.map(l=>l.length))*158+64)
+ const width=Math.max(610,224+(levels.length-1)*316)
+ levels.forEach((level,j)=>level.forEach((n,i)=>{
+   n.x=levels.length===1?width/2:112+j*(width-224)/(levels.length-1)
+   n.y=32+(height-64)*(i+.5)/level.length
+   if(level.length===1&&levels.length>1)n.y+=j%2?32:-32
+ }))
+ return {width,height}
+}
+function mountRelations(){
+ const graph=$('network')
+ if(!graph)return
+ const panel=graph.closest('.relations'),svg=graph.querySelector('svg')
+ const nodes=[...graph.querySelectorAll('.vertex')].map(el=>({el}))
+ const edges=[...graph.querySelectorAll('.connection')].map(el=>({
+   el,from:nodes[+el.dataset.from],to:nodes[+el.dataset.to],rates:el.dataset.rates.split(',').map(Number)
+ }))
+ const controls=[...panel.querySelectorAll('.trace')],sources=[...panel.querySelectorAll('.source')]
+ const frame=graph.parentElement,viewport=frame.parentElement
+ let size,scale=1
+ function zoom(value){
+   scale=Math.min(1.6,Math.max(.35,value))
+   graph.style.transform='scale('+scale+')'
+   frame.style.width=size.width*scale+'px'
+   frame.style.height=size.height*scale+'px'
+ }
+ function position(el,x,y){
+   el.style.left=x+'px'
+   el.style.top=y+'px'
+ }
+ function draw(){
+   nodes.forEach(n=>position(n.el,n.x,n.y))
+   svg.innerHTML=edges.map(({el,from:a,to:b,rates},index)=>{
+     const color=getComputedStyle(el).getPropertyValue('--ink').trim()
+     const dx=b.x-a.x,dy=b.y-a.y
+     const reverse=edges.some(e=>e.from===b&&e.to===a)
+     const loop=a===b
+   let bend=loop?-76:reverse?(dx>0||(!dx&&dy>0)?-64:64):0
+   if(!loop&&!reverse&&Math.abs(dx)>440){
+     const middle=nodes.filter(n=>(n.x-a.x)*(n.x-b.x)<0)
+     const midY=(a.y+b.y)/2
+     const options=[-90,90,-135,135,-180,180].filter(d=>midY+d>29&&midY+d<size.height-29)
+     const clear=options.find(d=>middle.every(n=>{
+       const t=(n.x-a.x)/dx
+       return Math.abs(n.y-a.y-t*dy-4*t*(1-t)*d)>85
+     }))
+     bend=clear??options[0]??0
+   }
+     const cx=(a.x+b.x)/2,cy=(a.y+b.y)/2+bend
+     position(el,cx,cy)
+     const marker='head'+index
+     const defs='<defs><marker id="'+marker+'" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="14" refX="12" refY="7" orient="auto"><path d="M0 0L13 7L0 14Z" fill="'+color+'"/></marker></defs>'
+     const paths=rates.map((rate,i)=>{
+       const offset=rates.length===1?0:i?12:-12
+       const side=Math.sign(dx)||1
+       const horizontal=Math.abs(dx)>Math.abs(dy)*.65
+       const x1=a.x+(horizontal?side*79:offset),x2=b.x-(horizontal?side*81:-offset)
+       const y1=a.y+(horizontal?offset:Math.sign(dy)*35),y2=b.y+(horizontal?offset:-Math.sign(dy)*37)
+     const d=loop?'M'+(a.x-42+offset)+' '+(a.y-35)+' c-80 -56 164 -56 84 0':
+         'M'+x1+' '+y1+' Q'+cx+' '+((y1+y2)/2+2*bend)+' '+x2+' '+y2
+       return '<path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="'+(rate?1+9*rate:1.5)+'" '+(rate?'marker-end="url(#'+marker+')"':'stroke-dasharray="4 5" opacity=".6"')+'/>'
+     }).join('')
+     return '<g opacity="'+(el.classList.contains('dimmed')?.15:1)+'">'+defs+paths+'</g>'
+   }).join('')
+ }
+ function reset(){
+   size=arrangeNetwork(nodes,edges)
+   graph.style.width=size.width+'px'
+   graph.style.height=size.height+'px'
+   zoom(Math.max(.78,Math.min(1,viewport.clientWidth/size.width)))
+   viewport.scrollTo(0,0)
+   draw()
+ }
+ $('layoutReset').onclick=reset
+ $('lessZoom').onclick=()=>zoom(scale-.15)
+ $('moreZoom').onclick=()=>zoom(scale+.15)
+ function select(control){
+   const ids=new Set(control?.dataset.rows.split(','))
+   const selected=nodes.find(n=>n.el===control)
+   const linked=edges.filter(e=>selected?e.from===selected||e.to===selected:e.el===control)
+   const neighbors=new Set(linked.flatMap(e=>[e.el,e.from.el,e.to.el]))
+   controls.forEach(button=>{
+     button.ariaPressed=String(button===control)
+     const related=neighbors.size&&graph.contains(button)?neighbors.has(button):button.dataset.rows.split(',').some(id=>ids.has(id))
+     button.classList.toggle('dimmed',!!control&&!related)
+   })
+   sources.forEach((s,i)=>s.hidden=!!control&&!ids.has(String(i)))
+   $('sourceCount').textContent='Notas de origen · '+(control?ids.size:sources.length)
+   $('resetMap').hidden=!control
+   draw()
+ }
+ controls.forEach(button=>button.onclick=()=>select(button.ariaPressed==='true'?null:button))
+ $('resetMap').onclick=()=>select(null)
+ nodes.forEach(n=>{
+   const el=n.el
+   el.onpointerdown=e=>{
+     if(e.button!==0)return
+     el.setPointerCapture(e.pointerId)
+     const {x,y}=n
+     let moved=false
+     el.onpointermove=m=>{
+       const dx=m.clientX-e.clientX,dy=m.clientY-e.clientY
+       if(!moved&&Math.hypot(dx,dy)<5)return
+       moved=true
+       n.x=Math.max(84,Math.min(size.width-84,x+dx/scale))
+       n.y=Math.max(42,Math.min(size.height-42,y+dy/scale))
+       draw()
+     }
+     el.onlostpointercapture=()=>{
+       el.onpointermove=null
+       if(moved){
+         const cancel=click=>click.stopImmediatePropagation()
+         el.addEventListener('click',cancel,{capture:true,once:true})
+         setTimeout(()=>el.removeEventListener('click',cancel,true),0)
+       }
+     }
+   }
+ })
+ reset()
+ select(null)
+}
+function mapView(){
+ const rows=sequences()
+ const heading='<div class="row"><h2>Mapa de relaciones</h2>'+btn(p.draft?'Continuar borrador':'＋ Registrar secuencia','edit()','link')+'</div><div class="tools compareTools">'+(rows.length?btn('Comparar períodos','openComparison(false)','primary'):'')+btn('Ver ejemplo ficticio','openComparison(true)')+'</div>'
+ if(!rows.length)return '<section class="relations">'+heading+'<div class="blankMap"><h3>Tu primera secuencia</h3><p>Escribí una nota y elegí «Revisar evolución». Desplegá «Agregar secuencia al mapa» y registrá qué ocurrió primero y qué pasó después.</p></div></section>'
+ return '<section class="relations">'+heading+'<div class="periodTools"><label>Período <select id="period" onchange="updatePeriod()"><option value="all">Todo el historial</option><option value="5">Últimas 5 fechas</option><option value="10">Últimas 10 fechas</option><option value="custom">Rango de fechas</option></select></label><div id="bounds" hidden><label>Desde<input type="date" id="mapFrom" onchange="updatePeriod()"></label><label>Hasta<input type="date" id="mapTo" onchange="updatePeriod()"></label></div></div><div id="mapBody">'+relationBody(rows)+'</div></section>'
+}
+function relationBody(rows){
+ const {groups,counts}=comparePatterns(rows,'9999-12-31',false)
+ return chronology(rows)+'<p>Las flechas muestran orden temporal y su grosor indica la frecuencia por fecha registrada.</p>'+networkView([groups.flat()],[counts[0]])+sourceList(rows)
+}
+function sourceList(rows,comparison=false){
+ return '<div class="row"><h3 id="sourceCount" aria-live="polite"></h3><button id="resetMap" class="link" hidden>Ver todo el mapa</button></div>'+
+ rows.map(n=>'<details class="source"><summary><small>'+(comparison?(n.day<comparison?'A · ':'B · '):'')+(n.sample?'Ejemplo':n.sessionDay?'Sesión':'Carga')+' · '+shortDay(n.day)+'</small> '+n.path.map(esc).join(' → ')+'</summary><p class="entry">'+esc(n.body)+'</p></details>').join('')
+}
+
+function historyView(){
+ if(p.fresh&&!p.notes.length)return '<section><h2>Evoluciones</h2><p>Todavía no hay evoluciones confirmadas.</p>'+btn('Escribir primera nota','edit()','primary')+'</section>'
+ return [...p.notes,...(p.fresh?[]:[{body:p.note+'\n'+p.plan,date:'8 dic'}])].map((n,i)=>'<section><div class="row"><h3>'+(n.sessionDay?'Sesión '+shortDay(n.sessionDay)+' · Carga ':'')+n.date+' · '+person(p)+' · '+p.id+'</h3>'+btn('Copiar para HCE','copyNote('+i+',this)','link')+'</div><p class="entry">'+esc(n.body)+'</p></section>').join('')
+}
+async function copyNote(i,b){
+ const text=p.id+' · '+(p.notes[i]?.date||'8 dic 2026')+'\n'+b.parentElement.nextElementSibling.textContent
+ try{await navigator.clipboard.writeText(text);b.textContent='Copiado ✓'}catch{const r=document.createRange();r.selectNodeContents(b.parentElement.nextElementSibling);getSelection().removeAllRanges();getSelection().addRange(r);b.textContent='Texto seleccionado · Ctrl+C'}
+}
+function edit(){
+ $('editor').innerHTML='<div class="row"><h2>Nota · '+person(p)+' · '+p.id+'</h2>'+btn('Cerrar','modal.close()')+'</div><p>Solo datos ficticios. El borrador se pierde al recargar.</p>'+btn('Usar dictado de ejemplo','sample()','link')+'<textarea id="body" aria-label="Nota" placeholder="Qué relató, qué trabajaron y qué acordaron…" oninput="p.draft=this.value"></textarea>'+btn('Revisar evolución →','preview()','primary')+'<p><small>Apoyo descriptivo sin diagnóstico. Requiere revisión profesional.</small></p>'
+ $('body').value=p.draft;modal.showModal();$('body').focus()
+}
+function sample(){if(!p.draft.trim()){p.draft=$('body').value='Relata que después de una reunión se acostó tarde. Acordamos registrar horarios.'}else $('body').focus()}
+function preview(){
+ if(!p.draft.trim()){ $('body').placeholder='Escribí una nota para continuar';$('body').focus();return }
+ $('editor').innerHTML='<div class="row"><h2>Revisar · '+person(p)+' · '+p.id+'</h2>'+btn('Cerrar','modal.close()')+'</div><label>Evolución editable<textarea id="body" oninput="p.draft=this.value"></textarea></label><label>Fecha de sesión (opcional)<input id="noteDay" type="date" max="'+ymd(today())+'"></label><details '+(tab===4?'open':'')+'><summary>Agregar secuencia al mapa (opcional)</summary><input id="first" placeholder="Qué ocurrió primero"><input id="last" placeholder="Qué ocurrió después"></details><p id="warn">Confirmá el código y el contenido antes de copiar a la HCE.</p>'+btn('Confirmar evolución','save()','primary')+'<p><small>Apoyo descriptivo sin diagnóstico. Requiere revisión profesional.</small></p>'
+ $('body').value=p.draft
+}
+async function save(){
+ const c=p;let a=$('first').value.trim(),b=$('last').value.trim()
+ if(!p.draft.trim()||!!a!==!!b){$('warn').textContent='Completá la nota y ambos eventos o dejá ambos eventos vacíos.';return}
+ if($('noteDay').validity && !$('noteDay').reportValidity())return
+ const note={body:p.draft,path:a?[a,b]:null,sessionDay:$('noteDay').value}
+ if(connected){
+ const button=$('editor').querySelector('.primary')
+ button.disabled=true
+ try{const {at}=await postProfile('note',note,p.id);note.at=at;note.date=stamp(at)}
+ catch{$('warn').textContent='No se pudo guardar. Tu borrador sigue disponible.';button.disabled=false;return}
+ }else {note.at=Date.now();note.date=dayName(note.at)}
+ c.notes.unshift(note);c.draft='';if(p===c){modal.close();tab=2;render()}
+}
+boot()
+</script></html>

@@ -1,0 +1,31 @@
+services:
+  pulso:
+    image: pulso:mvp
+    build: .
+    restart: unless-stopped
+    init: true
+    environment:
+      PORT: "${PULSO_PORT:-3443}"
+    ports:
+      - "127.0.0.1:${PULSO_PORT:-3443}:${PULSO_PORT:-3443}"
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - data:/app/storage/production
+      - backups:/app/storage/backups
+      - type: bind
+        source: ${PULSO_KEYS_DIR:-${USERPROFILE:-${HOME:-/home/node}}/.pulso}
+        target: /home/node/.pulso
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PULSO_ACCOUNT_FILE:-./storage/access.json}
+        target: /app/storage/access.json
+        read_only: true
+        bind:
+          create_host_path: false
+volumes:
+  data:
+  backups:

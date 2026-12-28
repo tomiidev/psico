@@ -1,0 +1,214 @@
+const http = require("node:http");
+const next = require("next");
+const { fork } = require("node:child_process");
+const path = require("node:path");
+const {
+  accountPath,
+  access,
+  showLogin,
+} = require("../src/infrastructure/http/access.cjs");
+
+const dev = process.argv[2] === "dev";
+const demo = dev || process.env.PULSO_TEST === "1";
+process.env.PULSO_MODE = demo ? "demo" : "production";
+const port = Number(process.env.PORT || 3000);
+const hostname = "127.0.0.1";
+const listenAddress = !demo && process.env.PULSO_CONTAINER === "1" ? "0.0.0.0" : hostname;
+const backend = process.env.PULSO_TEST ? 4899 : 4872;
+const app = next({ dev, hostname, port });
+const handle = app.getRequestHandler();
+const paths = new Set([
+  "/calendar",
+  "/profiles",
+  "/results",
+  "/tracking",
+  "/profile",
+  "/contact",
+  "/plan",
+  "/invite",
+  "/check",
+  "/submit",
+  "/patient.html",
+  "/patient.js",
+  "/mobile.css",
+]);
+
+async function ensureBackend() {
+  const url = "http://" + hostname + ":" + backend;
+  const probe = () =>
+    fetch(url + "/health", { signal: AbortSignal.timeout(2000) });
+  let response;
+  try {
+    response = await probe();
+  } catch (error) {
+    if (error.cause?.code !== "ECONNREFUSED") throw error;
+    const child = fork(
+      path.resolve(__dirname, "../src/infrastructure/http/server.cjs"),
+      [],
+      {
+        env: {
+          ...process.env,
+          PORT: String(backend),
+          ...(process.env.PULSO_TEST ? { PULSO_IP: hostname } : {}),
+        },
+      },
+    );
+    process.on("exit", () => child.kill());
+    child.on("exit", () => process.exit(1));
+    for (let i = 0; i < 50 && !response; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      response = await probe().catch(() => null);
+    }
+  }
+  const health = response?.ok && (await response.json());
+  if (
+    health?.service !== "pulso-react" ||
+    health.mode !== process.env.PULSO_MODE
+  ) {
+    throw Error("No se pudo verificar el servidor de Pulso en " + url);
+  }
+}
+
+async function start() {
+  if (demo && port === backend) throw Error("Elegí otro puerto para Next.js");
+  if (dev) require("./mobile.cjs");
+  let auth, api, log, tls;
+  const temporary = process.env.PULSO_TEST === "production";
+  if (demo) await ensureBackend();
+  else {
+    const fs = require("node:fs");
+    if (process.env.PULSO_TEST && !temporary)
+      throw Error("Modo de prueba inválido");
+    if (!temporary && !fs.existsSync(accountPath))
+      throw Error(
+        "Falta configurar el acceso profesional. Ejecutá npm run auth:init en una terminal privada.",
+      );
+    const vault = require("../src/infrastructure/vault.cjs");
+    const key = vault.master();
+    tls = vault.tls();
+    auth = access(
+      vault.unseal(
+        fs.readFileSync(
+          temporary ? path.join(vault.home, "access.json") : accountPath,
+          "utf8",
+        ),
+        key,
+      ),
+      Date.now,
+      !!tls,
+    );
+    if (fs.existsSync(vault.root)) {
+      const files = ["seguimientos", "directorio", "auditoria"].map((name) =>
+        path.join(vault.root, name + ".sqlite"),
+      );
+      if (
+        files.some((file) => fs.existsSync(file)) &&
+        !files.every(
+          (file) => fs.existsSync(file) && fs.statSync(file).size > 0,
+        )
+      )
+        throw Error(
+          "Conjunto de bases incompleto. Restaurá una copia verificada antes de iniciar.",
+        );
+    }
+    api = require("../src/infrastructure/http/server.cjs");
+    {
+      const { audit, backup } = require("../src/infrastructure/operations.cjs");
+      log = audit(vault.root, key);
+      const destination = path.resolve(vault.root, "../backups");
+      const snapshot = () => backup(vault.root, destination, key);
+      snapshot();
+      setInterval(() => {
+        try {
+          snapshot();
+        } catch {
+          console.error(
+            "Falló la copia diaria de Pulso. Revisá el almacenamiento.",
+          );
+        }
+      }, 86400000).unref();
+    }
+  }
+  await app.prepare();
+  const scheme = tls ? "https://" : "http://";
+  const server = tls
+    ? require("node:https").createServer(tls)
+    : http.createServer();
+  server
+    .on("request", (req, res) => {
+      const host = req.headers.host;
+      if (log) {
+        try {
+          log.observe(req, res, auth.valid(req));
+        } catch {
+          return res.writeHead(503).end();
+        }
+      }
+      if (
+        ![hostname + ":" + port, "localhost:" + port].includes(host) ||
+        (req.headers.origin && req.headers.origin !== scheme + host)
+      ) {
+        return res.writeHead(403).end();
+      }
+      const dataRoute =
+        paths.has(req.url) || /^\/file\/PAC-[A-Z0-9]+\/\d+$/.test(req.url);
+      if (!demo) {
+        res.setHeader("Cache-Control", "private, no-store");
+        res.setHeader("X-Frame-Options", "DENY");
+        res.setHeader("Referrer-Policy", "same-origin");
+        if (
+          req.method !== "GET" &&
+          req.method !== "HEAD" &&
+          req.headers.origin !== scheme + host
+        )
+          return res.writeHead(403).end();
+        if (req.method === "POST" && ["/login", "/logout"].includes(req.url))
+          return auth.submit(req, res).catch(() => res.writeHead(500).end());
+        if (req.url === "/login" && req.method === "GET") return showLogin(res);
+        if (!auth.valid(req)) {
+          if (dataRoute || req.method !== "GET")
+            return res.writeHead(401).end();
+          return res.writeHead(303, { Location: "/login" }).end();
+        }
+        if (dataRoute) {
+          res.setHeader("X-Session-Expires", String(auth.expires()));
+          return api(req, res);
+        }
+      }
+      if (req.url === "/index.html")
+        return res.writeHead(302, { Location: "/" }).end();
+      if (!dataRoute) {
+        return handle(req, res);
+      }
+      const upstream = http.request(
+        {
+          hostname,
+          port: backend,
+          path: req.url,
+          method: req.method,
+          headers: {
+            "content-type":
+              req.headers["content-type"] || "application/octet-stream",
+          },
+        },
+        (response) => {
+          res.writeHead(response.statusCode, response.headers);
+          response.pipe(res);
+        },
+      );
+      upstream.on("error", () => res.writeHead(502).end());
+      req.pipe(upstream);
+    })
+    .listen(port, listenAddress, () =>
+      console.log("Pulso " + scheme + hostname + ":" + port),
+    );
+}
+
+start().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});
+if (process.send)
+  process.on("message", (message) => {
+    if (message === "shutdown") process.exit(0);
+  });
