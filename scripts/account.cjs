@@ -18,7 +18,7 @@ const {
   const protectedAccount = previous && JSON.parse(previous).v === 1;
   const key = master(!protectedAccount);
   if (protectedAccount) unseal(previous, key);
-  const { password, account } = await enroll();
+  const { password, account } = await enroll(process.argv[reset ? 3 : 2]);
   fs.mkdirSync(dirname(accountPath), { recursive: true, mode: 0o700 });
   const temporary = accountPath + ".tmp";
   fs.writeFileSync(temporary, seal(account, key), {
@@ -26,14 +26,8 @@ const {
     mode: 0o600,
   });
   fs.renameSync(temporary, accountPath);
-  console.log(
-    "Guardá la contraseña en tu gestor y registrá la clave en tu app autenticadora.",
-  );
+  console.log("Usuario:", account.username);
   console.log("Contraseña:", password);
-  console.log(
-    "Clave TOTP de Pulso (6 dígitos, 30 segundos, SHA-1):",
-    account.secret,
-  );
   console.log("Cerrá esta terminal y reiniciá Pulso.");
 })().catch((error) => {
   console.error(error.message);

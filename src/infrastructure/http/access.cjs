@@ -1,6 +1,5 @@
 const { randomBytes, scrypt, timingSafeEqual } = require("node:crypto");
 const { promisify } = require("node:util");
-const { TOTP } = require("otpauth");
 const accountPath = require("node:path").resolve(
   __dirname,
   "../../../storage/access.json",
@@ -14,18 +13,31 @@ const derive = (password, salt) =>
   });
 const lifetime = 30 * 60 * 1000;
 
-async function enroll() {
+const defaultUsername = "profesional";
+
+async function verify(account, form) {
+  const password = form.get("password");
+  const username = form.get("username");
+  if (!password || password.length > 512 || !username?.trim()) return false;
+  const key = await derive(password, account.salt);
+  return (
+    timingSafeEqual(key, Buffer.from(account.hash, "hex")) &&
+    username.trim().toLowerCase() === (account.username ?? defaultUsername)
+  );
+}
+
+async function enroll(username = defaultUsername) {
+  username = username.trim().toLowerCase();
+  if (!/^[a-z0-9._@-]{1,80}$/.test(username))
+    throw Error("Usuario inválido. Usá hasta 80 letras, números o . _ @ -");
   const password = randomBytes(18).toString("base64url");
   const salt = randomBytes(16).toString("hex");
   const hash = (await derive(password, salt)).toString("hex");
-  const secret = new TOTP().secret.base32;
-  return { password, account: { salt, hash, secret } };
+  return { password, account: { salt, hash, username } };
 }
 
 function access(account, now = Date.now, secure = false) {
-  const otp = new TOTP({ secret: account.secret });
   let session,
-    lastStep = -1,
     attempts = [],
     busy = false;
   const valid = (req) =>
@@ -38,23 +50,14 @@ function access(account, now = Date.now, secure = false) {
     "; Path=/; HttpOnly; SameSite=Strict; Max-Age=" +
     seconds +
     (secure ? "; Secure" : "");
-  async function login(password, code) {
+  async function login(form) {
     const time = now();
     attempts = attempts.filter((t) => time - t < 60000);
     if (busy || attempts.length >= 5) return 429;
     attempts.push(time);
     busy = true;
     try {
-      const key = await derive(password, account.salt);
-      const step = Math.floor(now() / 30000);
-      if (
-        !timingSafeEqual(key, Buffer.from(account.hash, "hex")) ||
-        step <= lastStep ||
-        !/^\d{6}$/.test(code) ||
-        otp.validate({ token: code, timestamp: step * 30000, window: 0 }) !== 0
-      )
-        return 401;
-      lastStep = step;
+      if (!(await verify(account, form))) return 401;
       attempts = [];
       session = {
         id: randomBytes(32).toString("base64url"),
@@ -85,10 +88,7 @@ function access(account, now = Date.now, secure = false) {
       if (body.length > 1024) return res.writeHead(413).end();
     }
     const form = new URLSearchParams(body);
-    const result = await login(
-      form.get("password") || "",
-      form.get("code") || "",
-    );
+    const result = await login(form);
     if (typeof result === "string") return redirect("/", result);
     return showLogin(res, result);
   }
@@ -104,7 +104,7 @@ function loginPage(status, demo = false) {
     status === 429
       ? "Esperá un minuto antes de volver a intentar."
       : status === 401
-        ? "No se pudo iniciar sesión. Revisá la contraseña y usá un código nuevo."
+        ? "No se pudo iniciar sesión. Revisá el usuario y la contraseña."
         : "";
   const headers = {
     "Content-Type": "text/html; charset=utf-8",
@@ -125,7 +125,6 @@ function loginPage(status, demo = false) {
   label{display:block;margin:18px 0 6px;font-weight:600}
   input,button{width:100%;padding:10px 12px;font:inherit;font-size:16px;border-radius:0}
   input{color:inherit;border:1px solid #a9bbc4}
-  #code{letter-spacing:.28em;font-variant-numeric:tabular-nums}
   button{margin-top:24px;background:#096961;color:white;cursor:pointer;border:0;font-weight:600}
   button:hover{background:#07554f}
   :focus-visible{outline:2px solid #08776e;outline-offset:3px}
@@ -140,16 +139,18 @@ function loginPage(status, demo = false) {
     Pulso <span>Seguimiento clínico</span>
   </header>
   <main><section><h1>Acceso profesional</h1>
-  ${demo ? `<form action="/" method="get">
+  ${
+    demo
+      ? `<form action="/" method="get">
     Podés explorar el panel con datos ficticios.
-    <button>Entrar a la demo</button></form>` : `<form action="/login" method="post">
-  <input hidden name="username" value="Profesional" autocomplete="username">
+    <button>Entrar a la demo</button></form>`
+      : `<form action="/login" method="post">
+  <label for="username">Usuario</label><input id="username" name="username" required maxlength="80" autocomplete="username" autocapitalize="none" spellcheck="false">
   <label for="password">Contraseña</label><input id="password" name="password" type="password" required autocomplete="current-password">
-  <label for="code">Código de la app autenticadora</label>
-  <input id="code" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required>
   ${message ? '<p role="alert">' + message + "</p>" : ""}
-  <button>Iniciar sesión</button></form>`}</section>
+  <button>Iniciar sesión</button></form>`
+  }</section>
   <footer>${demo ? "Modo demo · Sin credenciales" : "La sesión dura 30 minutos. Guardá tus cambios antes de salir."}</footer></main></html>`;
   return { headers, body };
 }
-module.exports = { accountPath, enroll, access, showLogin, loginPage, derive };
+module.exports = { accountPath, enroll, access, showLogin, loginPage, verify };

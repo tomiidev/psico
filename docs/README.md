@@ -18,17 +18,17 @@ Después de compilar y antes de iniciar el servidor, ejecutar `npm run check:pro
 
 El panel avisa cinco minutos antes del vencimiento. En producción, las notas nuevas, la historia clínica y los datos personales de fichas existentes se guardan como borradores en la base cifrada después de 400 ms sin escribir. Esperá a ver «Borrador guardado». El alta inicial y las correcciones en edición no se recuperan automáticamente. Si se interrumpe el guardado de un alta, nota o PDF, reintentar sin modificar el contenido ni recargar la página. Si ya se recargó, revisar la ficha antes de repetir la operación.
 
-1. Con el servidor detenido, ejecutar una sola vez `npm run auth:init` en una terminal privada interactiva. Guardar la contraseña generada en un gestor y cargar la clave manual en una app autenticadora (TOTP, SHA-1, seis dígitos cada 30 segundos). Cerrar la terminal. No compartir ni registrar la salida.
-2. Configurar el certificado según la sección siguiente. Ejecutar `npm run build` y `npm start`. Abrir https://127.0.0.1:3000 e ingresar contraseña y código vigente. Mantener sincronizado el reloj del teléfono. Tras cinco intentos fallidos en un minuto, esperar antes de reintentar.
+1. Con el servidor detenido, ejecutar una sola vez `npm run auth:init` en una terminal privada interactiva. Guardar la contraseña generada en un gestor. El usuario predeterminado es `profesional`. Para elegir otro, usar `npm run auth:init -- tomas`. Las cuentas existentes usan `profesional` y conservan su contraseña. Cerrar la terminal. No compartir ni registrar la salida.
+2. Configurar el certificado según la sección siguiente. Ejecutar `npm run build` y `npm start`. Abrir https://127.0.0.1:3000 e ingresar usuario y contraseña. Tras cinco intentos fallidos en un minuto, esperar antes de reintentar.
 3. Solo hay una cuenta y una sesión activa. Una nueva sesión reemplaza a la anterior. Vence a los 30 minutos aunque se esté trabajando. Reiniciar el proceso también invalida la sesión.
-4. Para recuperar el acceso, detener Pulso y ejecutar `npm run auth:reset` desde la cuenta administradora local. Sustituye ambos factores. Registrarlos de nuevo y reiniciar. No hay recuperación por correo.
+4. Para recuperar el acceso, detener Pulso y ejecutar `npm run auth:reset` desde la cuenta administradora local. Genera una contraseña nueva. Para elegir el usuario, usar `npm run auth:reset -- tomas`. Guardar las credenciales y reiniciar. No hay recuperación por correo.
 
 ## HTTPS y claves
 
 - El servidor de producción escucha solo en la interfaz local y exige HTTPS. Instalar el certificado PEM y su clave privada en `%USERPROFILE%\.pulso\localhost.crt` y `%USERPROFILE%\.pulso\localhost.key`. Usar un certificado confiable para el nombre o la IP utilizados. Para pruebas, `npm run tls:local` genera un par autofirmado válido 90 días para localhost y 127.0.0.1. No modifica la confianza del sistema y el navegador puede advertirlo.
 - La inicialización crea `%USERPROFILE%\.pulso\master.key`. Guardar una copia protegida fuera del equipo y separada de las bases. Restringir mediante permisos del sistema el acceso a esa carpeta y a `storage`. Quien controla la cuenta del sistema operativo también puede leer la clave.
-- `storage/access.json` cifra el hash scrypt y la clave TOTP con AES-256-GCM. Las tres bases usan SQLite3 Multiple Ciphers con ChaCha20 y claves derivadas distintas. El restablecimiento de cuenta mantiene la clave maestra. Su pérdida impide recuperar las bases y las copias.
-- No hay migración automática de bases anteriores sin cifrar. Si existen, conservarlas aparte y planificar una migración verificada antes de iniciar. No mezclar bases de versiones distintas. Si solo existe una cuenta anterior sin bases, `npm run auth:reset` sustituye sus dos factores y crea la cuenta cifrada.
+- `storage/access.json` cifra el usuario y el hash scrypt con AES-256-GCM. Las tres bases usan SQLite3 Multiple Ciphers con ChaCha20 y claves derivadas distintas. El restablecimiento de cuenta mantiene la clave maestra. Su pérdida impide recuperar las bases y las copias.
+- No hay migración automática de bases anteriores sin cifrar. Si existen, conservarlas aparte y planificar una migración verificada antes de iniciar. No mezclar bases de versiones distintas. Si solo existe una cuenta anterior sin bases, `npm run auth:reset` sustituye sus credenciales y crea la cuenta cifrada.
 
 ## Auditoría y recuperación
 

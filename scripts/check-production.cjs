@@ -56,7 +56,7 @@ verify(
       vault.master(),
     );
     if (
-      !account.secret ||
+      (account.username !== undefined && !account.username) ||
       !account.salt ||
       !/^[a-f0-9]{64}$/.test(account.hash)
     )

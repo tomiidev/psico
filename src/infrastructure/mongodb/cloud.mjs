@@ -1,6 +1,5 @@
 import { MongoClient } from "mongodb";
-import { randomBytes, timingSafeEqual } from "node:crypto";
-import { TOTP } from "otpauth";
+import { randomBytes } from "node:crypto";
 import access from "../http/access.cjs";
 import { hashToken } from "./responses.mjs";
 
@@ -88,38 +87,20 @@ export async function signIn(db, form) {
   const account = JSON.parse(
     Buffer.from(process.env.PULSO_ACCOUNT, "base64url").toString(),
   );
-  const password = form.get("password"),
-    code = form.get("code");
-  if (!password || password.length > 512 || !/^\d{6}$/.test(code))
-    return { status: 401 };
-  const key = await access.derive(password, account.salt);
-  const step = Math.floor(Date.now() / 30000);
-  if (
-    !timingSafeEqual(key, Buffer.from(account.hash, "hex")) ||
-    new TOTP({ secret: account.secret }).validate({
-      token: code,
-      timestamp: step * 30000,
-      window: 0,
-    }) !== 0
-  )
-    return { status: 401 };
+  if (!(await access.verify(account, form))) return { status: 401 };
   const token = randomBytes(32).toString("base64url");
-  const auth = db.collection("web_auth");
-  await auth.updateOne(
+  await db.collection("web_auth").updateOne(
     { _id: "professional" },
-    { $setOnInsert: { step: -1 } },
-    { upsert: true },
-  );
-  const result = await auth.updateOne(
-    { _id: "professional", step: { $lt: step } },
     {
+      // Existing Atlas validators require this numeric field.
+      $setOnInsert: { step: 0 },
       $set: {
         account: hashToken(process.env.PULSO_ACCOUNT),
-        step,
         digest: hashToken(token),
         expires: Date.now() + 1800000,
       },
     },
+    { upsert: true },
   );
-  return result.modifiedCount ? { token } : { status: 401 };
+  return { token };
 }

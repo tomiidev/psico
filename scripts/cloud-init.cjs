@@ -1,11 +1,9 @@
 const { enroll } = require("../src/infrastructure/http/access.cjs");
 const { randomBytes } = require("node:crypto");
 if (!process.stdout.isTTY) throw Error("Usá una terminal privada interactiva");
-enroll().then(({ password, account }) => {
-  console.log(
-    "Guardá la contraseña y agregá el secreto TOTP a tu autenticador. No compartas esta salida.",
-  );
-  console.log("Contraseña", password, "\nSecreto TOTP", account.secret);
+enroll(process.argv[2]).then(({ password, account }) => {
+  console.log("Usuario:", account.username);
+  console.log("Contraseña:", password);
   console.log("Variables privadas para Vercel");
   console.log(
     "PULSO_ACCOUNT=" +

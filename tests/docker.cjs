@@ -4,7 +4,6 @@ const fs = require("node:fs");
 const { randomBytes, randomUUID } = require("node:crypto");
 const https = require("node:https");
 const assert = require("node:assert/strict");
-const { TOTP } = require("otpauth");
 const { enroll } = require("../src/infrastructure/http/access.cjs");
 const { seal } = require("../src/infrastructure/vault.cjs");
 
@@ -70,12 +69,9 @@ const { seal } = require("../src/infrastructure/vault.cjs");
         req.end(body);
       });
     const login = async () => {
-      if (Date.now() % 30000 > 27000)
-        await new Promise((resolve) => setTimeout(resolve, 3100));
-      const code = new TOTP({ secret: account.secret }).generate();
       const auth = await request(
         "/login",
-        new URLSearchParams({ password, code }).toString(),
+        new URLSearchParams({ password, username: account.username }).toString(),
       );
       assert.equal(auth.status, 303);
       return auth.cookie;

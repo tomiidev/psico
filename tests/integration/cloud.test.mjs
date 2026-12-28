@@ -11,7 +11,6 @@ import {
   tick,
   answer,
 } from "../../src/infrastructure/mongodb/delivery.mjs";
-import { TOTP } from "otpauth";
 import { chromium } from "playwright-core";
 import access from "../../src/infrastructure/http/access.cjs";
 import { setTimeout as delay } from "node:timers/promises";
@@ -71,10 +70,7 @@ test("Next + Mongo: acceso, ficha, agenda, encuesta móvil, revisión y cierre",
     assert.equal((await api.get(origin + "/profiles")).status(), 401);
     assert.equal((await api.get(origin + "/cron")).status(), 401);
     await page.getByLabel("Contraseña").fill(password);
-    if (Date.now() % 30000 > 26000) await delay(4100);
-    await page
-      .getByLabel("Código de la app autenticadora")
-      .fill(new TOTP({ secret: account.secret }).generate());
+    await page.getByLabel("Usuario").fill(account.username);
     await page.getByRole("button", { name: "Iniciar sesión" }).click();
     await page.waitForURL(origin + "/");
     const post = (path, data) =>

@@ -17,7 +17,6 @@ if (!url) throw Error("Usar npm run test:panel");
     const click = (name) =>
       page.getByRole("button", { name, exact: true }).first().click();
     const { password, account } = JSON.parse(process.env.PULSO_CREDENTIALS);
-    const otp = new (require("otpauth").TOTP)({ secret: account.secret });
     const denied = async (cookie = "") => {
       for (const route of [
         "profiles",
@@ -36,11 +35,7 @@ if (!url) throw Error("Usar npm run test:panel");
     await page.goto(url);
     assert.equal(page.url(), url + "/login");
     await page.getByLabel("Contraseña").fill(password);
-    if (Date.now() % 30000 > 27000)
-      await new Promise((resolve) => setTimeout(resolve, 3100));
-    await page
-      .getByLabel("Código de la app autenticadora")
-      .fill(otp.generate());
+    await page.getByLabel("Usuario").fill(account.username);
     const navigation = page.waitForNavigation();
     await click("Iniciar sesión");
     const response = await navigation;

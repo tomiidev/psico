@@ -5,7 +5,7 @@ Esta variante admite un profesional por base y conserva el modo local de SQLite.
 ## Configuración
 
 1. Crear una base de prueba en Atlas con soporte para transacciones, un usuario con permisos de lectura y escritura únicamente sobre esa base y acceso de red desde el entorno de ejecución. Obtener la URI de conexión de la aplicación. No dejar credenciales en Git ni en mensajes.
-2. Ejecutar `npm run cloud:init` en una terminal privada. Guardar la contraseña en un gestor y registrar el secreto TOTP como cuenta de 6 dígitos cada 30 segundos. Guardar por separado los tres valores que imprime el comando. La cuenta codificada incluye el secreto TOTP. Para recuperar el acceso, reemplazar PULSO_ACCOUNT por el de una cuenta nueva y actualizar el despliegue. Mantener estable PULSO_TOKEN_KEY para los recordatorios.
+2. Ejecutar `npm run cloud:init` en una terminal privada. Guardar la contraseña en un gestor y conservar las tres variables privadas. El usuario predeterminado es `profesional`. Para elegir otro, usar `npm run cloud:init -- tomas`. Si ya existe PULSO_ACCOUNT, conservarlo y entrar con `profesional` y la contraseña anterior después del despliegue. Para recuperar el acceso, reemplazar PULSO_ACCOUNT por el de una cuenta nueva y actualizar el despliegue. Mantener estable PULSO_TOKEN_KEY para los recordatorios.
 3. En Vercel usar el proyecto actual, preset Next.js, raíz del repositorio, Node 24 y compilación `npm run build`. Usar el runtime de Next.js de Vercel. El comando `npm start` corresponde al servidor local. Cargar las variables siguientes exclusivamente en el entorno correspondiente y volver a desplegar. No usar prefijos NEXT_PUBLIC_.
 
 | Variable | Valor |
