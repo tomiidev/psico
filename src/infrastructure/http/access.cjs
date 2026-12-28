@@ -95,33 +95,61 @@ function access(account, now = Date.now, secure = false) {
   return { valid, submit, expires: () => session?.expires };
 }
 
-function showLogin(res, status = 200) {
+function showLogin(res, status = 200, demo = false) {
+  const { headers, body } = loginPage(status, demo);
+  res.writeHead(status, headers).end(body);
+}
+function loginPage(status, demo = false) {
   const message =
     status === 429
       ? "Esperá un minuto antes de volver a intentar."
       : status === 401
         ? "No se pudo iniciar sesión. Revisá la contraseña y usá un código nuevo."
         : "";
-  res.writeHead(status, {
+  const headers = {
     "Content-Type": "text/html; charset=utf-8",
     "Content-Security-Policy":
       "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
-  }).end(`<!doctype html><html lang="es-UY"><meta charset="utf-8">
+  };
+  const body = `<!doctype html><html lang="es-UY"><meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Acceso profesional · Pulso</title>
   <style>
-  *{box-sizing:border-box}body{margin:0;background:#edf5f3;color:#193b39;font:16px system-ui;display:grid;place-items:center;min-height:100svh}
-  main{width:min(420px,94%);padding:36px;background:white;border:1px solid #d6e4df;border-radius:18px}
-  b{color:#08776e;font-size:21px}h1{font-size:25px}label{display:block;margin:20px 0 6px}
-  input,button{font:inherit;padding:12px;width:100%;border:1px solid #90aaa5;border-radius:8px}
-  button{margin:24px 0 14px;background:#08776e;color:white;cursor:pointer}small{color:#45635d}p{color:#973921}
-  </style><main><b>Pulso</b><h1>Acceso profesional</h1>
-  <form action="/login" method="post">
+  *{box-sizing:border-box}
+  body{margin:0;background:#f3f5f7;color:#203440;font:14px/1.5 "Segoe UI",Arial,sans-serif;min-height:100svh;display:grid;grid-template-rows:auto 1fr}
+  header{display:flex;align-items:center;gap:10px;padding:10px 18px;background:#193342;color:white;font-size:21px;font-weight:700}
+  header span{margin-left:auto;color:#d9e3e9;font-size:13px;font-weight:400}
+  main{align-self:center;justify-self:center;width:min(430px,calc(100% - 32px));margin:32px 0;background:white;border:1px solid #d6dfe4;border-top:3px solid #096961}
+  section{padding:clamp(20px,6vw,32px)}
+  h1{margin:0 0 18px;font-size:24px;line-height:1.25;color:#193342}
+  label{display:block;margin:18px 0 6px;font-weight:600}
+  input,button{width:100%;padding:10px 12px;font:inherit;font-size:16px;border-radius:0}
+  input{color:inherit;border:1px solid #a9bbc4}
+  #code{letter-spacing:.28em;font-variant-numeric:tabular-nums}
+  button{margin-top:24px;background:#096961;color:white;cursor:pointer;border:0;font-weight:600}
+  button:hover{background:#07554f}
+  :focus-visible{outline:2px solid #08776e;outline-offset:3px}
+  footer{padding:14px 20px;text-align:center;background:#f7fafb;border-top:1px solid #d6dfe4;color:#49616d;font-size:13px}
+  [role=alert]{margin:16px 0 0;padding:10px 12px;background:#fff3ef;color:#8a321d;border-left:3px solid #ac4728}
+  </style>
+  <header>
+    <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+      <rect width="34" height="34" fill="#08776e"/>
+      <path d="M5 18h6l4-10 4 18 4-12 2 4h4" stroke="white" fill="none" stroke-width="2.4" stroke-linejoin="round"/>
+    </svg>
+    Pulso <span>Seguimiento clínico</span>
+  </header>
+  <main><section><h1>Acceso profesional</h1>
+  ${demo ? `<form action="/" method="get">
+    Podés explorar el panel con datos ficticios.
+    <button>Entrar a la demo</button></form>` : `<form action="/login" method="post">
   <input hidden name="username" value="Profesional" autocomplete="username">
   <label for="password">Contraseña</label><input id="password" name="password" type="password" required autocomplete="current-password">
   <label for="code">Código de la app autenticadora</label>
   <input id="code" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required>
   ${message ? '<p role="alert">' + message + "</p>" : ""}
-  <button>Iniciar sesión</button></form><small>La sesión dura 30 minutos. Guardá tus cambios antes de salir.</small></main></html>`);
+  <button>Iniciar sesión</button></form>`}</section>
+  <footer>${demo ? "Modo demo · Sin credenciales" : "La sesión dura 30 minutos. Guardá tus cambios antes de salir."}</footer></main></html>`;
+  return { headers, body };
 }
-module.exports = { accountPath, enroll, access, showLogin };
+module.exports = { accountPath, enroll, access, showLogin, loginPage, derive };

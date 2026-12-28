@@ -1,5 +1,7 @@
 # Pulso | Panel de consultorio
 
+Para la variante de un profesional en Next.js con MongoDB Atlas, encuesta pública y Resend, seguí la [guía de Vercel](vercel.md). Las instrucciones siguientes corresponden al servidor local con SQLite.
+
 Usar exclusivamente datos ficticios. La demo no tiene autenticación. Solo el modo de producción cifra las bases. Copiar una evolución deja el texto en el portapapeles del equipo.
 
 ## Inicio y pruebas

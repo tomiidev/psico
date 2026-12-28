@@ -68,6 +68,11 @@ async function run() {
     await page.fill("dialog input[name=name]", "Otra ficha");
     await click("Cerrar");
     console.log("OK ficha sin nombre y nombre de directorio conservado");
+    await page.setViewportSize({ width: 375, height: 740 });
+    await click("Cerrar sesión");
+    await page.waitForURL("**/login");
+    await click("Entrar a la demo");
+    await page.locator("#menu").waitFor();
     assert.deepEqual(errors, []);
     console.log("OK directorio, diseño, gráficos, borrador y revisión");
   } finally {

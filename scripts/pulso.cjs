@@ -152,6 +152,10 @@ async function start() {
       }
       const dataRoute =
         paths.has(req.url) || /^\/file\/PAC-[A-Z0-9]+\/\d+$/.test(req.url);
+      if (req.url === "/logout" && (req.method === "GET" || (demo && req.method === "POST")))
+        return res.writeHead(303, { Location: "/login" }).end();
+      if (demo && req.url === "/login" && req.method === "GET")
+        return showLogin(res, 200, true);
       if (!demo) {
         res.setHeader("Cache-Control", "private, no-store");
         res.setHeader("X-Frame-Options", "DENY");

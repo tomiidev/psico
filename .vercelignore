@@ -1,0 +1,8 @@
+.env
+.env.*
+storage/
+.mobile/
+.next/
+*.sqlite*
+*.pem
+*.key

@@ -225,8 +225,15 @@ if (!url) throw Error("Usar npm run test:panel");
       403,
     );
     await page.goto(url);
+    const logout = page.getByRole("button", { name: "Cerrar sesión" });
+    assert.equal(
+      await logout.evaluate((button) => getComputedStyle(button).color),
+      "rgb(25, 51, 66)",
+    );
     await click("Cerrar sesión");
     await page.waitForURL(url + "/login");
+    await page.getByLabel("Contraseña").waitFor();
+    await page.getByRole("button", { name: "Iniciar sesión" }).waitFor();
     await denied("pulso_session=" + cookie.value);
     console.log("OK acceso profesional, producción aislada y sesión revocada");
   } finally {

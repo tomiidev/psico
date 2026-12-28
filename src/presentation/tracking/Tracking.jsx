@@ -57,9 +57,11 @@ export function Invitation() {
       ) : (
         <>
           <p>
-            {data.local
-              ? "Solo disponible en esta computadora."
-              : "Escaneá desde un celular en la misma Wi-Fi privada."}
+            {data.cloud
+              ? "Escaneá el código con el celular."
+              : data.local
+                ? "Solo disponible en esta computadora."
+                : "Escaneá desde un celular en la misma Wi-Fi privada."}
           </p>
           <img
             style={{ display: "block", margin: "auto", maxWidth: "100%" }}
@@ -76,8 +78,8 @@ export function Invitation() {
               : "Esperando respuestas…"}
           </p>
           <small>
-            Solo datos ficticios. Red local sin cifrado. No diagnostica ni
-            atiende urgencias.
+            Solo datos ficticios. {!data.cloud && "Red local sin cifrado."} No
+            diagnostica ni atiende urgencias.
           </small>
         </>
       )}
@@ -116,7 +118,7 @@ export function FollowUp() {
           {trackingError
             ? "Sin conexión"
             : tracking.live
-              ? "SMTP activo"
+              ? "Correo activo"
               : "Simulación · No salen correos"}
         </small>
         {tracking.history
@@ -151,6 +153,7 @@ export function Tracking() {
     trackingError,
   } = usePanel();
   const rows = cases
+    .filter((c) => !c.archived)
     .map((c) => {
       const plan = plans.find((x) => x.id === c.id),
         recent = history.find((x) => x.id === c.id);
@@ -217,7 +220,7 @@ export function Tracking() {
         {trackingError
           ? "Sin conexión. Mostrando la última información disponible."
           : live
-            ? "SMTP habilitado · Los envíos saldrán por correo."
+            ? "Correo habilitado · Los envíos saldrán por correo."
             : "Simulación · No salen correos. Abrí el formulario desde el historial para probar el recorrido."}
       </p>
       <section>
@@ -306,6 +309,7 @@ export function Tracking() {
 }
 export function Configuration({ id }) {
   const {
+      cloud,
       cases,
       api,
       tracking: { plans, live },
@@ -415,7 +419,7 @@ export function Configuration({ id }) {
               id="remind"
               defaultChecked={plan?.remind !== 0}
             />{" "}
-            Recordar a las 24 h si sigue pendiente
+            Recordar a partir de las 24 h si sigue pendiente
           </label>
           <label>
             <input
@@ -427,7 +431,10 @@ export function Configuration({ id }) {
           </label>
           <p>
             El enlace vence a las 72 h. Pausar cancela los enlaces de correo
-            pendientes. El servidor debe permanecer encendido.
+            pendientes.{" "}
+            {cloud
+              ? "Los envíos programados se procesan en la primera ejecución diaria disponible después de la hora elegida. Enviar ahora es inmediato."
+              : "El servidor debe permanecer encendido."}
           </p>
           {live ? (
             <label>

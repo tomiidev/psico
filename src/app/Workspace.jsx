@@ -5,7 +5,7 @@ import { request } from "../infrastructure/http/client.mjs";
 import { consultation } from "../application/consultation.mjs";
 import { Panel } from "../presentation/panel/Panel";
 
-export default function Workspace({ sample }) {
+export default function Workspace({ sample, cloud = false }) {
   const api = useMemo(
     () =>
       consultation(
@@ -13,8 +13,16 @@ export default function Workspace({ sample }) {
         sample?.cases ?? [],
         sample?.directory ?? {},
         !!sample,
+        cloud,
       ),
-    [sample],
+    [sample, cloud],
   );
-  return <Panel api={api} dates={sample?.dates ?? []} demo={!!sample} />;
+  return (
+    <Panel
+      cloud={cloud}
+      api={api}
+      dates={sample?.dates ?? []}
+      demo={!!sample}
+    />
+  );
 }

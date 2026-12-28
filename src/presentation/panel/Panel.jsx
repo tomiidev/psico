@@ -16,7 +16,8 @@ const dialogs = {
   configure: Configuration,
   invite: Invitation,
 };
-export function Panel({ api, dates, demo }) {
+export function Panel({ api, dates, demo, cloud = false }) {
+  const followup = demo || cloud;
   const [cases, patients] = useState([]),
     [calendar, setCalendar] = useState({ version: 0, rows: [] }),
     [tracking, setTracking] = useState({ plans: [], history: [] }),
@@ -138,12 +139,24 @@ export function Panel({ api, dates, demo }) {
     search("");
     navigate(0);
     if (next === "calendar") setDay(today());
-    if (next === "review") select(cases.find(pending)?.id);
+    if (next === "review")
+      select(cases.find((c) => !c.archived && pending(c))?.id);
   }
-  function review() {
-    update(id, { seen: true });
+  async function review() {
+    if (cloud) {
+      const keys = p.records.map((r) => r.key);
+      try {
+        await api.review(id, keys);
+      } catch {
+        flash("No se pudo guardar la revisión.");
+        return;
+      }
+      update(id, (c) => ({
+        seen: c.records.every((r) => keys.includes(r.key)),
+      }));
+    } else update(id, { seen: true });
     if (mode === "review") {
-      select(cases.find((c) => c.id !== id && pending(c))?.id);
+      select(cases.find((c) => c.id !== id && !c.archived && pending(c))?.id);
       search("");
       navigate(0);
     }
@@ -176,7 +189,7 @@ export function Panel({ api, dates, demo }) {
       timeout;
     async function poll() {
       try {
-        if (demo) {
+        if (followup) {
           const results = await api.results();
           if (!active) return;
           patients((list) => mergeResults(list, results));
@@ -189,7 +202,7 @@ export function Panel({ api, dates, demo }) {
       } catch {
         if (active) status("Sin conexión · Reintentando…");
       }
-      if (active && demo && (mode === "tracking" || tab === 3)) {
+      if (active && followup && (mode === "tracking" || tab === 3)) {
         try {
           const data = await api.tracking();
           if (active) {
@@ -200,14 +213,14 @@ export function Panel({ api, dates, demo }) {
           if (active) offline(true);
         }
       }
-      if (active) timeout = setTimeout(poll, 1500);
+      if (active) timeout = setTimeout(poll, cloud ? 15000 : 1500);
     }
     poll();
     return () => {
       active = false;
       clearTimeout(timeout);
     };
-  }, [ready, mode, tab, api, refresh, demo]);
+  }, [ready, mode, tab, api, refresh, demo, followup, cloud]);
   const p = cases.find((c) => c.id === id),
     Dialog = dialogs[modal?.type];
   const value = {
@@ -254,6 +267,8 @@ export function Panel({ api, dates, demo }) {
     api,
     dates,
     demo,
+    cloud,
+    followup,
     tab,
     navigate,
     query,
@@ -301,9 +316,13 @@ export function Panel({ api, dates, demo }) {
           {[
             ["patients", "Pacientes"],
             ["calendar", "Agenda"],
-            ...(demo
+            ...(followup
               ? [
-                  ["review", "Por revisar · " + cases.filter(pending).length],
+                  [
+                    "review",
+                    "Por revisar · " +
+                      cases.filter((c) => !c.archived && pending(c)).length,
+                  ],
                   ["tracking", "Seguimientos"],
                 ]
               : []),
@@ -323,11 +342,9 @@ export function Panel({ api, dates, demo }) {
           {demo ? "Demo · Datos ficticios" : "Pruebas · Solo datos ficticios"}
         </small>
         {demo && <b className="avatar">ML</b>}
-        {!demo && (
-          <form method="post" action="/logout">
-            <button>Cerrar sesión</button>
-          </form>
-        )}
+        <form method="post" action="/logout">
+          <button type="submit">Cerrar sesión</button>
+        </form>
       </header>
       {!Dialog && reminder}
       <div className="shell">

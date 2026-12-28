@@ -1,6 +1,12 @@
 import { stamp } from "../domain/calendar.mjs";
 import { patientName } from "../domain/patient.mjs";
-export function consultation(request, fixtures, names, demo = true) {
+export function consultation(
+  request,
+  fixtures,
+  names,
+  demo = true,
+  cloud = false,
+) {
   const pending = new Map();
   const drafts = new Map();
   function flush(slot) {
@@ -63,7 +69,7 @@ export function consultation(request, fixtures, names, demo = true) {
     const [profiles, calendar, results] = await Promise.all([
       request("profiles"),
       request("calendar"),
-      demo ? request("results") : {},
+      demo || cloud ? request("results") : {},
     ]);
     const cases = fixtures.map((c) => ({
       ...c,
@@ -85,6 +91,7 @@ export function consultation(request, fixtures, names, demo = true) {
     load,
     draft,
 
+    review: (id, keys) => request("review", { id, keys }),
     results: () => request("results"),
     agenda: (body) => request("calendar", body),
     tracking: () => request("tracking"),
@@ -111,6 +118,12 @@ export function newPatient(id, fields) {
 export function mergeResults(cases, results) {
   return cases.map((c) => {
     const records = results[c.id] || [];
+    if (records[0]?.key) {
+      const seen = records.every((r) => r.reviewed);
+      return records.at(-1).key === c.records?.at(-1)?.key && seen === c.seen
+        ? c
+        : { ...c, records, seen };
+    }
     return records.at(-1)?.at === c.records?.at(-1)?.at
       ? c
       : { ...c, records, seen: false };

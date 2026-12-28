@@ -9,7 +9,7 @@ import { FollowUp } from "../tracking/Tracking";
 import { Relations } from "../relations/Relations";
 
 export function Sheet() {
-  const { demo, p, open, tab, navigate, nextLabel } = usePanel(),
+  const { followup, p, open, tab, navigate, nextLabel } = usePanel(),
     last = p.notes[0]?.date || (!p.fresh ? "8 dic" : "");
   return (
     <>
@@ -41,7 +41,7 @@ export function Sheet() {
           "Documentos",
           "Datos personales",
         ].map((label, i) =>
-          !demo && i === 3 ? null : (
+          !followup && i === 3 ? null : (
             <button
               key={i}
               className={tab === i ? "chosen" : ""}
@@ -67,7 +67,7 @@ export function Sheet() {
   );
 }
 function Overview() {
-  const { demo, p, navigate } = usePanel();
+  const { followup, p, navigate } = usePanel();
   const focus =
     p.clinical?.next || p.notes[0]?.body || p.clinical?.reason || p.plan;
   const path = p.notes.find((n) => n.path)?.path || p.path,
@@ -93,7 +93,7 @@ function Overview() {
             <button className="primary" onClick={() => navigate(1)}>
               Completar historia
             </button>
-            {demo && (
+            {followup && (
               <button onClick={() => navigate(3)}>
                 Configurar seguimiento
               </button>
@@ -128,7 +128,7 @@ function Overview() {
           </button>
         </section>
       </div>
-      {demo &&
+      {followup &&
         (!empty ? (
           <Summary />
         ) : (
@@ -151,6 +151,7 @@ const normalize = (s) =>
 export function PatientForm({ type }) {
   const {
     demo,
+    followup,
     p,
     cases,
     api,
@@ -204,7 +205,7 @@ export function PatientForm({ type }) {
           draftStatus: { ...c.draftStatus, [type]: null },
         }));
       flash(
-        demo && paused
+        followup && paused
           ? "Datos guardados. Seguimiento pausado."
           : create
             ? "Ficha creada"
@@ -346,7 +347,8 @@ export function PatientForm({ type }) {
 }
 
 function Documents() {
-  const { p, update, api, flash } = usePanel(),
+  const { p, update, api, flash, cloud } = usePanel(),
+    maxMB = cloud ? 3 : 5,
     [status, set] = useState("");
   async function upload(e) {
     const input = e.target,
@@ -354,7 +356,7 @@ function Documents() {
     if (!file) return;
     set("Guardando…");
     try {
-      if (file.size > 5242880) throw Error();
+      if (file.size > maxMB * 1048576) throw Error();
       const base64 = await new Promise((ok, no) => {
         const reader = new FileReader();
         reader.onload = () => ok(reader.result.split(",")[1]);
@@ -369,7 +371,11 @@ function Documents() {
       set("");
       flash("Documento adjuntado");
     } catch {
-      set("No se pudo guardar. Verificá que sea un PDF de hasta 5 MB.");
+      set(
+        "No se pudo guardar. Verificá que sea un PDF de hasta " +
+          maxMB +
+          " MB.",
+      );
     } finally {
       input.value = "";
     }
@@ -378,7 +384,8 @@ function Documents() {
     <section>
       <h2>Documentos</h2>
       <p>
-        PDF de hasta 5 MB. Usá solo documentos ficticios sin identificadores.
+        PDF de hasta {maxMB} MB. Usá solo documentos ficticios sin
+        identificadores.
       </p>
       <label className="upload">
         Adjuntar PDF

@@ -23,7 +23,7 @@ export function change(c) {
     .filter(Boolean)
     .join(" y ");
 }
-export const pending = (c) => change(c) && !c.seen;
+export const pending = (c) => !c.archived && change(c) && !c.seen;
 export const statusFor = (c) =>
   c.records?.some((r) => r.answers[8]) && pending(c)
     ? "Revisar ítem 9"

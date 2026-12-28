@@ -1,5 +1,7 @@
 # Pulso · Modelo MongoDB v1
 
+Este documento describe el esquema experimental multiprofesional. La [variante de Vercel](vercel.md) usa colecciones independientes con prefijo `web_` para un profesional. Las referencias a SQLite corresponden al servidor local.
+
 **Estado**. Se puede instalar y probar el esquema. El panel y el formulario siguen leyendo y escribiendo en SQLite. El modelo contempla un consultorio, varios profesionales y una identidad de paciente compartida dentro del consultorio. La ficha y los seguimientos son propios de cada profesional. Esta decisión está pendiente de validación antes de habilitar cuentas compartidas.
 
 ## Relaciones
@@ -71,3 +73,9 @@ La separación en colecciones no concede permisos. Antes de admitir información
 
 Referencias técnicas de MongoDB sobre [validación de esquemas](https://www.mongodb.com/docs/manual/core/schema-validation/specify-json-schema/) y [atomicidad de escrituras](https://www.mongodb.com/docs/manual/core/write-operations-atomicity/).
 
+
+## Validación de la web en Atlas
+
+Para la versión de Vercel usá `npm run mongo:web` con `MONGODB_URI` y `MONGODB_DB` en `.env.local`. En Windows, si todavía no existe ese archivo, `.\scripts\atlas-check.ps1` permite configurarlo desde una terminal privada. Revisá el destino antes de ejecutar el comando.
+
+El instalador aplica los validadores de `src/infrastructure/mongodb/web-model.mjs` a las ocho colecciones web_ y crea las que falten. Requiere permisos para listar, leer, crear y modificar colecciones. Primero comprueba los documentos existentes y se detiene ante datos o validadores incompatibles. La aplicación se hace por colección y puede repetirse si se interrumpe. Los índices siguen a cargo de la web al conectarse. No importa datos de SQLite. Volvé a ejecutar el comando al crear otra base. Para cambiar un validador ya instalado hace falta una migración explícita.

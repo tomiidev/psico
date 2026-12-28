@@ -11,6 +11,8 @@
     "react-dom": "^19.3.1"
   },
   "scripts": {
+    "cloud:init": "node scripts/cloud-init.cjs",
+    "test:cloud": "node --test tests/integration/cloud.test.mjs",
     "check:production": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/check-production.cjs",
     "tls:local": "pwsh -NoProfile -File scripts/local-cert.ps1",
     "backup": "node scripts/operations.cjs backup",
@@ -25,7 +27,8 @@
     "test:panel": "node tests/panel.cjs",
     "test": "node --test tests/*.test.mjs && node tests/integration/agenda-test.cjs && node tests/integration/store-test.cjs",
     "mongo:init": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/mongodb-init.mjs",
-    "test:mongo": "node --test tests/integration/mongodb.test.mjs"
+    "test:mongo": "node --test tests/integration/mongodb.test.mjs",
+    "mongo:web": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/web-schema.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

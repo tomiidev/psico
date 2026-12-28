@@ -36,6 +36,29 @@ strong {
   letter-spacing: 0;
   margin-right: 12px;
 }
+header form button {
+  color: #193342;
+  white-space: nowrap;
+}
+@media (max-width: 1000px) {
+  header {
+    flex-wrap: wrap;
+    padding-block: 8px;
+  }
+  header #menu {
+    order: 3;
+    width: 100%;
+  }
+}
+@media (max-width: 480px) {
+  header form {
+    margin-left: auto;
+  }
+  header small {
+    order: 2;
+    width: 100%;
+  }
+}
 header small {
   margin-left: auto;
   color: #d9e3e9;
