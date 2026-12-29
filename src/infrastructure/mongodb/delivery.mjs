@@ -30,7 +30,8 @@ async function issue(db, id, kind, opts, remind = false) {
     nonce: randomUUID(),
     created,
     expires: rules.inviteExpiry(kind, created),
-    state: kind === "Email" ? "Enviando" : "Pendiente",
+    state:
+      kind === "Email" || kind === "Correo único" ? "Enviando" : "Pendiente",
   };
   if (remind) row.remindAt = created + day;
   row._id = hashToken(token(row));
@@ -193,7 +194,21 @@ export async function plan(db, data) {
   if (saved && active && due <= Date.now()) await dispatch(db, id);
   return saved;
 }
-async function deliver(db, row, again = false) {
+export async function sendOnce(db, { id, email, confirmLive }) {
+  if (!live() || confirmLive !== true || !rules.validEmail(email)) return;
+  const row = await atomic(db, async (opts) => {
+    const claim = await db
+      .collection("web_charts")
+      .updateOne(
+        { _id: id, archived: { $ne: true } },
+        { $inc: { serial: 1 } },
+        opts,
+      );
+    if (claim.matchedCount) return issue(db, id, "Correo único", opts);
+  });
+  if (row) return { state: await deliver(db, row, false, email) };
+}
+async function deliver(db, row, again = false, recipient) {
   const coll = db.collection("web_invites");
   const field = again ? "reminder" : "state";
   const filter = {
@@ -203,8 +218,7 @@ async function deliver(db, row, again = false) {
   };
   const patient = await db.collection("web_charts").findOne({
     _id: row.id,
-    "plan.active": 1,
-    "plan.live": 1,
+    ...(recipient ? {} : { "plan.active": 1, "plan.live": 1 }),
     archived: { $ne: true },
   });
   if (!patient || !(await coll.findOne(filter))) return;
@@ -220,7 +234,7 @@ async function deliver(db, row, again = false) {
       },
       body: JSON.stringify({
         from: process.env.SMTP_FROM,
-        to: [patient.email],
+        to: [recipient ?? patient.email],
         subject: again
           ? "Recordatorio de tu registro"
           : "Tu registro está disponible",
@@ -240,6 +254,7 @@ async function deliver(db, row, again = false) {
     /* No reenviar ante una entrega incierta. */
   }
   await coll.updateOne(filter, { $set: { [field]: state } });
+  return state;
 }
 async function dispatch(db, id) {
   const row = await atomic(db, async (opts) => {

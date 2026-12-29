@@ -98,6 +98,7 @@ export function consultation(
     invite: (id) => request("invite", { id }),
     contact: (id) => request("contact", { id }),
     plan: (body) => request("plan", body),
+    sendOnce: (body) => request("once", body),
     profile,
   };
 }

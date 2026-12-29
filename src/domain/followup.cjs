@@ -1,11 +1,14 @@
+exports.validEmail = (email) =>
+  typeof email === "string" &&
+  email.length <= 254 &&
+  /^[-a-z0-9._+]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email);
+
 exports.validPlan = (
   { email, due, period, active, remind, confirmLive },
   live,
 ) => {
   if (
-    typeof email !== "string" ||
-    email.length > 254 ||
-    !/^[-a-z0-9._+]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email) ||
+    !exports.validEmail(email) ||
     !Number.isSafeInteger(due) ||
     due < 0 ||
     due > 8640000000000000 ||

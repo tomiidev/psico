@@ -10,6 +10,7 @@ import {
   plan,
   tick,
   answer,
+  sendOnce,
 } from "../../src/infrastructure/mongodb/delivery.mjs";
 import { chromium } from "playwright-core";
 import access from "../../src/infrastructure/http/access.cjs";
@@ -238,6 +239,23 @@ async function checkDelivery(env, id, email) {
     assert.equal(await answer(db, key, null, false), 410);
     await plan(db, { ...data, confirmLive: true });
     assert.ok(await invites.findOne({ id, state: "Error de envío" }));
+    const charts = db.collection("web_charts");
+    const beforeOnce = await charts.findOne({ _id: id });
+    const once = { id, email: "once@example.invalid" };
+    assert.equal(await sendOnce(db, once), undefined);
+    assert.equal(
+      (await sendOnce(db, { ...once, confirmLive: true })).state,
+      "Pendiente",
+    );
+    assert.equal(calls.length, 4);
+    assert.deepEqual(JSON.parse(calls[3].opts.body).to, [once.email]);
+    const afterOnce = await charts.findOne({ _id: id });
+    assert.deepEqual(afterOnce.plan, beforeOnce.plan);
+    assert.equal(afterOnce.email, beforeOnce.email);
+    assert.equal(
+      (await invites.findOne({ id, kind: "Correo único" })).remindAt,
+      undefined,
+    );
   } finally {
     globalThis.fetch = original;
     for (const [k, v] of Object.entries(before)) {

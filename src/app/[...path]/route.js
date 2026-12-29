@@ -17,6 +17,7 @@ import {
   answer,
   results,
   invite,
+  sendOnce,
   plan,
   snapshot,
   review,
@@ -133,6 +134,7 @@ async function dispatch(req, path) {
           profile: () => update(db, data),
           calendar: () => calendar(db, data),
           invite: () => invite(db, id),
+          once: () => sendOnce(db, data),
           plan: () => plan(db, data),
           review: () => review(db, data),
           contact: async () => {

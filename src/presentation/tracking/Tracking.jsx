@@ -75,7 +75,10 @@ export function Invitation() {
             alt="QR del formulario"
             src={data.qr}
           />
-          <p>Un solo envío · Sin vencimiento. Generar otro QR invalida el anterior.</p>
+          <p>
+            Un solo envío · Sin vencimiento. Generar otro QR invalida el
+            anterior.
+          </p>
           <a target="_blank" rel="noopener" href={data.url}>
             Probar en esta computadora ↗
           </a>
@@ -342,6 +345,37 @@ export function Configuration({ id }) {
       now = e.nativeEvent.submitter?.name === "now",
       due = now ? Date.now() : Date.parse(f.due.value + ":00-03:00");
     const confirmLive = !!f.confirmLive?.checked;
+    if (e.nativeEvent.submitter?.name === "once") {
+      if (!confirmLive) return warn("Confirmá el envío real a esta dirección.");
+      if (busy) return;
+      lock("once");
+      try {
+        const { state } = await api.sendOnce({
+          id,
+          email: f.address.value.trim(),
+          confirmLive,
+        });
+        refresh();
+        if (state === "Pendiente") {
+          close();
+          toast.success(
+            "Resend aceptó el correo. No se programaron más envíos.",
+          );
+          return;
+        }
+        if (state === "Error de envío") {
+          lock(null);
+          return warn(
+            "Resend rechazó el envío. Revisá el remitente y el destino.",
+          );
+        }
+      } catch {
+        refresh();
+      }
+      return warn(
+        "Envío sin confirmar. Revisá el historial y Resend antes de repetirlo.",
+      );
+    }
     if (
       (now && !active) ||
       (active && !now && due < Date.now()) ||
@@ -464,6 +498,21 @@ export function Configuration({ id }) {
           <p role="alert" id="error">
             {error}
           </p>
+          {cloud && live && (
+            <div>
+              <button
+                name="once"
+                disabled={busy}
+                aria-busy={pendingAction === "once"}
+              >
+                Enviar una sola vez
+              </button>
+              <small>
+                Sin recordatorios. Conserva la programación y reemplaza el
+                correo único anterior.
+              </small>
+            </div>
+          )}
           <div className="row">
             <button
               aria-busy={pendingAction === "save"}
