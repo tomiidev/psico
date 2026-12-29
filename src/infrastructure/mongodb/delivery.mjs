@@ -1,4 +1,5 @@
 import { randomUUID, createHmac } from "node:crypto";
+import routineRules from "../../domain/routine.cjs";
 import qr from "qrcode";
 import rules from "../../domain/followup.cjs";
 import { atomic, origin } from "./cloud.mjs";
@@ -63,12 +64,19 @@ export async function invite(db, id) {
     qr: await qr.toDataURL(url, { width: 240, margin: 2 }),
   };
 }
-export async function answer(db, key, answers, submit) {
+export async function answer(db, key, answers, submit, input) {
   if (typeof key !== "string" || !/^[-\w]{43}$/.test(key)) return 410;
   const coll = db.collection("web_invites"),
-    query = { _id: hashToken(key), expires: { $gt: Date.now() } };
+    query = {
+      tenantId: { $type: "string" },
+      professionalId: { $type: "string" },
+      _id: hashToken(key),
+      expires: { $gt: Date.now() },
+    };
   if (submit) {
-    if (!rules.validAnswers(answers)) return 422;
+    const routine = routineRules.scoreRoutine(input);
+    if ((input !== undefined && !routine) || !rules.validAnswers(answers))
+      return 422;
     const saved = await coll.updateOne(
       { ...query, ...active },
       {
@@ -76,6 +84,7 @@ export async function answer(db, key, answers, submit) {
           state: "Respondido",
           at: Date.now(),
           answers,
+          ...(routine && { routine }),
           total: answers.reduce((a, b) => a + b, 0),
         },
         $unset: { remindAt: 1, nonce: 1 },
@@ -89,7 +98,7 @@ export async function answer(db, key, answers, submit) {
 }
 export async function results(db) {
   const out = {};
-  for await (const { _id, id, answers, total, at, reviewed } of db
+  for await (const { _id, id, answers, total, at, reviewed, routine } of db
     .collection("web_invites")
     .find({ state: "Respondido" })
     .sort({ at: 1, _id: 1 })) {
@@ -99,6 +108,7 @@ export async function results(db) {
       total,
       at,
       reviewed: !!reviewed,
+      ...(routine && { routine }),
     });
   }
   return out;
@@ -117,7 +127,7 @@ export async function review(db, { id, keys }) {
       state: "Respondido",
       reviewed: { $exists: false },
     },
-    { $set: { reviewed: { at: new Date(), by: "professional" } } },
+    { $set: { reviewed: { at: new Date(), by: db.professionalId } } },
   );
   return { ok: true };
 }
@@ -206,7 +216,18 @@ export async function sendOnce(db, { id, email, confirmLive }) {
       );
     if (claim.matchedCount) return issue(db, id, "Correo único", opts);
   });
-  if (row) return { state: await deliver(db, row, false, email) };
+  if (row) return deliver(db, row, false, email);
+}
+function rejection(status, message) {
+  if (status === 429)
+    return "Revisá la cuota y el límite de solicitudes de Resend.";
+  if (status === 401 || /api key/i.test(message))
+    return "Revisá RESEND_API_KEY y sus permisos de envío.";
+  if (/testing emails|your own email/i.test(message))
+    return "El remitente de prueba solo permite enviar a la dirección de la cuenta de Resend.";
+  if (/domain|from|sender/i.test(message))
+    return "Revisá SMTP_FROM y la verificación del dominio en Resend.";
+  return "Consultá el último POST /emails en los registros de Resend.";
 }
 async function deliver(db, row, again = false, recipient) {
   const coll = db.collection("web_invites");
@@ -221,8 +242,9 @@ async function deliver(db, row, again = false, recipient) {
     ...(recipient ? {} : { "plan.active": 1, "plan.live": 1 }),
     archived: { $ne: true },
   });
-  if (!patient || !(await coll.findOne(filter))) return;
+  if (!patient || !(await coll.findOne(filter))) return { state: "Cancelado" };
   let state = "Verificar envío";
+  let reason;
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -249,12 +271,16 @@ async function deliver(db, row, again = false, recipient) {
       }),
     });
     if (res.ok) state = again ? "Enviado" : "Pendiente";
-    else if (res.status < 500) state = "Error de envío";
+    else if (res.status < 500) {
+      state = "Error de envío";
+      const body = await res.json().catch(() => null);
+      reason = `Resend (${res.status}). ${rejection(res.status, body?.message)}`;
+    }
   } catch {
     /* No reenviar ante una entrega incierta. */
   }
   await coll.updateOne(filter, { $set: { [field]: state } });
-  return state;
+  return { state, reason };
 }
 async function dispatch(db, id) {
   const row = await atomic(db, async (opts) => {

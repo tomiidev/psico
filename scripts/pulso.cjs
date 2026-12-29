@@ -150,6 +150,7 @@ async function start() {
       ) {
         return res.writeHead(403).end();
       }
+      if (/^\/admin(?:[/?]|$)/.test(req.url)) return res.writeHead(404).end();
       const dataRoute =
         paths.has(req.url) || /^\/file\/PAC-[A-Z0-9]+\/\d+$/.test(req.url);
       if (req.url === "/logout" && (req.method === "GET" || (demo && req.method === "POST")))

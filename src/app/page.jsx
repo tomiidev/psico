@@ -15,9 +15,10 @@ export default async function Home() {
   await connection();
   if (cloud()) {
     const token = (await cookies()).get("pulso_session")?.value;
-    if (!configured() || !token || !(await sessionFor(await connect(), token)))
-      redirect("/login");
-    return <Workspace cloud />;
+    const session =
+      configured() && token && (await sessionFor(await connect(), token));
+    if (!session) redirect("/login");
+    return <Workspace cloud professionalId={session.professionalId} />;
   }
   const demo = process.env.PULSO_MODE === "demo";
   return <Workspace sample={demo ? { ...fixtures, directory } : null} />;

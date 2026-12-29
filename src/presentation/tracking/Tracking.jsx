@@ -1,46 +1,114 @@
+import { RoutineResponse } from "./RoutineResponse";
 import { validationFeedback } from "../formValidation";
 import { toast } from "../Notifications";
 import { useEffect, useState, useRef } from "react";
 import { usePanel, Title } from "../panel/context";
-import { localDate, stamp } from "../../domain/calendar.mjs";
+import { localDate, stamp, ymd } from "../../domain/calendar.mjs";
 import { questions, options } from "../../domain/questions.mjs";
+function Evaluation({ record: r, expanded = false }) {
+  return (
+    <details className="individualEvaluation" open={expanded}>
+      <summary>
+        {stamp(r.at)} · {r.total}/27 · Ver respuestas{" "}
+        <span className="routineTag">
+          {r.routine ? "Rutinas · " + r.routine.score + "%" : "Sin rutinas"}
+        </span>
+      </summary>
+      <h4>Respuestas PHQ-9</h4>
+      {r.answers.map((a, j) => (
+        <p key={j}>
+          {j + 1}. {questions[j]} · <b>{options[a]}</b>
+        </p>
+      ))}
+      <RoutineResponse record={r} />
+    </details>
+  );
+}
+
+function HistoryResponse({ patient, entry }) {
+  const matches = patient?.records?.filter(
+    (r) => r.at === entry.at && r.total === entry.total,
+  );
+  if (matches?.length === 1) return <Evaluation record={matches[0]} />;
+  return (
+    <span>
+      {entry.total}/27 · {stamp(entry.at)}
+    </span>
+  );
+}
+
 export function Widget() {
-  const { p, open, sync } = usePanel();
+  const { p, open, sync, tracking, trackingError } = usePanel();
+  const last = p.records?.at(-1);
+  const plan = tracking.plans.find((x) => x.id === p.id);
   return (
     <section className="survey">
       <div className="row">
         <div>
-          <h3>PHQ-9 · Formulario móvil</h3>
+          <h3>Evaluaciones PHQ-9</h3>
           <small id="sync">{sync}</small>
         </div>
-        <button onClick={() => open("invite")}>Generar QR</button>
+        <button onClick={() => open("invite")}>
+          Nueva evaluación presencial (QR)
+        </button>
       </div>
+      <p>
+        <strong>Última evaluación</strong>{" "}
+        {last ? (
+          <>
+            {stamp(last.at)} · <b>{last.total}/27</b>
+          </>
+        ) : (
+          "Sin respuestas registradas"
+        )}
+        <br />
+        <strong>Próximo envío por correo</strong>{" "}
+        {trackingError ? (
+          "Sin conexión"
+        ) : !plan ? (
+          "Sin programación"
+        ) : !plan.active ? (
+          "Pausado"
+        ) : plan.live !== +tracking.live ? (
+          "Reconfirmar modo"
+        ) : (
+          <>
+            {stamp(plan.due)} · Cada {plan.period} días
+            {!tracking.live && " · Simulación"}
+          </>
+        )}
+      </p>
+      <small>
+        Hora de Uruguay. Cada respuesta por QR se guarda como una evaluación
+        nueva.
+      </small>
       {p.records
         ?.slice()
         .reverse()
         .map((r, i) => (
-          <details key={r.at} open={!i && !!r.answers[8]}>
-            <summary>
-              {new Date(r.at).toLocaleString("es-UY")} · {r.total}/27 · Ver
-              respuestas
-            </summary>
-            {r.answers.map((a, j) => (
-              <p key={j}>
-                {j + 1}. {questions[j]} · <b>{options[a]}</b>
-              </p>
-            ))}
-          </details>
+          <Evaluation
+            key={r.key ?? r.at}
+            record={r}
+            expanded={!i && !!r.answers[8]}
+          />
         ))}
     </section>
   );
 }
 export function Invitation() {
-  const { p, api } = usePanel(),
+  const { p, api, close } = usePanel(),
     [data, set] = useState(),
+    [confirmed, confirm] = useState(null),
     initial = useRef(p.records?.at(-1)?.at),
     started = useRef(false);
+  const last = p.records?.at(-1);
+  const needsConfirmation =
+    last &&
+    ymd(last.at) === ymd(Date.now()) &&
+    confirmed !== last.at &&
+    data === undefined;
   useEffect(() => {
-    if (started.current) return;
+    if (needsConfirmation || started.current) return;
     started.current = true;
     api
       .invite(p.id)
@@ -49,13 +117,31 @@ export function Invitation() {
         toast.success("Enlace generado");
       })
       .catch(() => set(null));
-  }, [api, p.id]);
+  }, [api, p.id, needsConfirmation]);
   return (
     <>
       <Title>
-        Formulario móvil · {p.name} · {p.id}
+        Nueva evaluación presencial · {p.name} · {p.id}
       </Title>
-      {data === null ? (
+      {needsConfirmation ? (
+        <>
+          <p className="notice">
+            <strong>Ya respondió hoy.</strong> Última evaluación del{" "}
+            {stamp(last.at)} · {last.total}/27.
+          </p>
+          <p>
+            Si vuelve a responder, se guardará otra evaluación. El nuevo QR
+            invalidará cualquier QR pendiente. Los envíos por correo seguirán
+            igual.
+          </p>
+          <div className="row">
+            <button autoFocus onClick={close}>
+              Cancelar
+            </button>
+            <button onClick={() => confirm(last.at)}>Generar otro QR</button>
+          </div>
+        </>
+      ) : data === null ? (
         <p>Error de conexión. Volvé a generar el enlace.</p>
       ) : !data ? (
         <p className="loading" role="status">
@@ -64,7 +150,7 @@ export function Invitation() {
       ) : (
         <>
           <p>
-            {data.cloud
+            {data.cloud || data.url.startsWith("https://")
               ? "Escaneá el código con el celular."
               : data.local
                 ? "Solo disponible en esta computadora."
@@ -80,7 +166,9 @@ export function Invitation() {
             anterior.
           </p>
           <a target="_blank" rel="noopener" href={data.url}>
-            Probar en esta computadora ↗
+            {data.url.startsWith("https://")
+              ? "Abrir encuesta en línea ↗"
+              : "Abrir encuesta local ↗"}
           </a>
           <p id="receipt">
             {initial.current !== p.records?.at(-1)?.at
@@ -88,8 +176,11 @@ export function Invitation() {
               : "Esperando respuestas…"}
           </p>
           <small>
-            Solo datos ficticios. {!data.cloud && "Red local sin cifrado."} No
-            diagnostica ni atiende urgencias.
+            Solo datos ficticios.{" "}
+            {!data.cloud &&
+              !data.url.startsWith("https://") &&
+              "Red local sin cifrado."}{" "}
+            No diagnostica ni atiende urgencias.
           </small>
         </>
       )}
@@ -111,19 +202,6 @@ export function FollowUp() {
             {plan ? "Editar programación" : "Programar correo"}
           </button>
         </div>
-        <p>
-          {plan
-            ? plan.active
-              ? plan.live === +tracking.live
-                ? "Próximo envío " +
-                  stamp(plan.due) +
-                  " · Cada " +
-                  plan.period +
-                  " días"
-                : "Reconfirmar modo"
-              : "Envíos pausados"
-            : "Sin programación"}
-        </p>
         <small>
           {trackingError
             ? "Sin conexión"
@@ -131,10 +209,17 @@ export function FollowUp() {
               ? "Correo activo"
               : "Simulación · No salen correos"}
         </small>
+      </section>
+      <Widget />
+      <section>
+        <h3>Historial de correos y QR</h3>
+        {!tracking.history.some((r) => r.id === p.id) && (
+          <p>Sin envíos ni códigos QR.</p>
+        )}
         {tracking.history
           .filter((r) => r.id === p.id)
           .map((r, i) => (
-            <p key={i}>
+            <div key={i} className="invitationHistory">
               {stamp(r.created)} · {r.kind} · {r.state}
               {r.url && (
                 <>
@@ -145,10 +230,10 @@ export function FollowUp() {
                   </a>
                 </>
               )}
-            </p>
+              {r.at && <HistoryResponse patient={p} entry={r} />}
+            </div>
           ))}
       </section>
-      <Widget />
     </>
   );
 }
@@ -300,7 +385,10 @@ export function Tracking() {
                         Abrir formulario ↗
                       </a>
                     ) : r.at ? (
-                      r.total + "/27 · " + stamp(r.at)
+                      <HistoryResponse
+                        patient={cases.find((c) => c.id === r.id)}
+                        entry={r}
+                      />
                     ) : (
                       "—"
                     )}
@@ -350,7 +438,7 @@ export function Configuration({ id }) {
       if (busy) return;
       lock("once");
       try {
-        const { state } = await api.sendOnce({
+        const { state, reason } = await api.sendOnce({
           id,
           email: f.address.value.trim(),
           confirmLive,
@@ -366,7 +454,8 @@ export function Configuration({ id }) {
         if (state === "Error de envío") {
           lock(null);
           return warn(
-            "Resend rechazó el envío. Revisá el remitente y el destino.",
+            reason ||
+              "Resend rechazó el envío. Revisá el remitente y el destino.",
           );
         }
       } catch {

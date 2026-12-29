@@ -5,17 +5,17 @@ import { request } from "../infrastructure/http/client.mjs";
 import { consultation } from "../application/consultation.mjs";
 import { Panel } from "../presentation/panel/Panel";
 
-export default function Workspace({ sample, cloud = false }) {
+export default function Workspace({ sample, cloud = false, professionalId }) {
   const api = useMemo(
     () =>
       consultation(
-        request,
+        (path, data) => request(path, data, professionalId),
         sample?.cases ?? [],
         sample?.directory ?? {},
         !!sample,
         cloud,
       ),
-    [sample, cloud],
+    [sample, cloud, professionalId],
   );
   return (
     <Panel

@@ -1,3 +1,4 @@
+import { Header } from "./Header";
 import { Notifications, toast } from "../Notifications";
 import { useState, useEffect, useRef } from "react";
 import { Context, Modal } from "./context";
@@ -286,54 +287,14 @@ export function Panel({ api, dates, demo, cloud = false }) {
   };
   return (
     <Context.Provider value={value}>
-      <header>
-        <strong>
-          <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
-            <rect width="34" height="34" fill="#08776e" />
-            <path
-              d="M5 18h6l4-10 4 18 4-12 2 4h4"
-              stroke="white"
-              fill="none"
-              strokeWidth="2.4"
-              strokeLinejoin="round"
-            />
-          </svg>
-          Pulso
-        </strong>
-        <div id="menu">
-          {[
-            ["patients", "Pacientes"],
-            ["calendar", "Agenda"],
-            ...(followup
-              ? [
-                  [
-                    "review",
-                    "Por revisar · " +
-                      cases.filter((c) => !c.archived && pending(c)).length,
-                  ],
-                  ["tracking", "Seguimientos"],
-                ]
-              : []),
-          ].map(([key, label]) => (
-            <button
-              key={key}
-              onClick={() => switchMode(key)}
-              className={
-                (mode === "sheet" ? "patients" : mode) === key ? "chosen" : ""
-              }
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <small>
-          {demo ? "Demo · Datos ficticios" : "Pruebas · Solo datos ficticios"}
-        </small>
-        {demo && <b className="avatar">ML</b>}
-        <form method="post" action="/logout">
-          <button type="submit">Cerrar sesión</button>
-        </form>
-      </header>
+      <Header
+        demo={demo}
+        followup={followup}
+        cases={cases}
+        mode={mode}
+        switchMode={switchMode}
+      />
+
       {!Dialog && reminder}
       <div className="shell">
         <aside id="agenda" hidden={!["review", "sheet"].includes(mode)}>

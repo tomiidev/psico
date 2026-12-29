@@ -50,6 +50,7 @@ export const webModel = {
       remindAt: num,
       at: num,
       total: num,
+      routine: obj,
       answers: { bsonType: "array", items: num },
     },
   ),
@@ -62,6 +63,46 @@ export const webModel = {
   web_limits: schema({ _id: str, count: num, until: date }),
   web_audit: schema({ at: date, actor: str, route: str }),
 };
+
+import { primary, clinicalCollections } from "./workspace.mjs";
+const previousModel = structuredClone(webModel);
+const beforeRoutine = structuredClone(previousModel.web_invites);
+delete beforeRoutine.$jsonSchema.properties.routine;
+webModel.web_agenda.$jsonSchema.properties._id = str;
+webModel.web_auth.$jsonSchema.properties._id = str;
+webModel.web_tenants = schema({
+  _id: str,
+  name: str,
+  status: { enum: ["trial", "active", "suspended"] },
+  planId: str,
+  renewal: str,
+});
+webModel.web_plans = schema({ _id: str, name: str, price: num });
+webModel.web_admin_sessions = schema({
+  _id: str,
+  key: str,
+  digest: str,
+  expires: num,
+});
+webModel.web_admin_log = schema({
+  actor: str,
+  action: str,
+  at: date,
+  target: str,
+});
+webModel.web_members = schema({
+  _id: str,
+  account: obj,
+  tenantId: str,
+  professionalId: str,
+  role: { enum: ["owner", "clinician"] },
+  active: { bsonType: "bool" },
+});
+for (const name of clinicalCollections) {
+  const spec = webModel[name].$jsonSchema;
+  spec.required.push("tenantId", "professionalId");
+  Object.assign(spec.properties, { tenantId: str, professionalId: str });
+}
 
 export async function installWebModel(db) {
   const existing = new Map(
@@ -99,4 +140,56 @@ export async function installWebModel(db) {
       changes.push(() => db.command({ collMod: name, ...options }));
   }
   for (const apply of changes) await apply();
+  await db
+    .collection("web_members")
+    .createIndex({ professionalId: 1 }, { unique: true });
+  await db.collection("web_auth").createIndex({ digest: 1 });
+  for (const name of clinicalCollections)
+    await db.collection(name).createIndex({ tenantId: 1, professionalId: 1 });
+}
+export async function migrateWeb(db) {
+  const metadata = await db.listCollections().toArray();
+  const changes = [];
+  for (const { name, options, type } of metadata) {
+    if (!Object.hasOwn(previousModel, name)) continue;
+    const current = options?.validator ?? {};
+    if (
+      type !== "collection" ||
+      (Object.keys(current).length &&
+        !(
+          name === "web_invites" && isDeepStrictEqual(current, beforeRoutine)
+        ) &&
+        !isDeepStrictEqual(current, previousModel[name]) &&
+        !isDeepStrictEqual(current, webModel[name]))
+    )
+      throw Error("Revisar validador personalizado de " + name);
+    const coll = db.collection(name);
+    const unassigned = {
+      tenantId: { $exists: false },
+      professionalId: { $exists: false },
+    };
+    const clinical = clinicalCollections.includes(name);
+    const valid = clinical
+      ? [webModel[name], { $and: [unassigned, previousModel[name]] }]
+      : [webModel[name]];
+    if (await coll.findOne({ $nor: valid }, { projection: { _id: 1 } }))
+      throw Error("Datos incompatibles en " + name);
+    changes.push(async () => {
+      if (clinical)
+        await coll.updateMany(unassigned, {
+          $set: {
+            tenantId: primary.tenantId,
+            professionalId: primary.professionalId,
+          },
+        });
+      await db.command({
+        collMod: name,
+        validator: webModel[name],
+        validationLevel: "strict",
+        validationAction: "error",
+      });
+    });
+  }
+  for (const change of changes) await change();
+  await installWebModel(db);
 }

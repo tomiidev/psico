@@ -1,3 +1,4 @@
+import { workspace, primary } from "../../infrastructure/mongodb/workspace.mjs";
 import access from "../../infrastructure/http/access.cjs";
 import {
   cloud,
@@ -66,16 +67,30 @@ async function dispatch(req, path) {
       req.headers.get("authorization") !== "Bearer " + process.env.CRON_SECRET
     )
       return fail(401);
-    return json(await tick(await connect()));
+    const root = await connect();
+    const paused = new Set(
+      await root
+        .collection("web_tenants")
+        .distinct("_id", { status: "suspended" }),
+    );
+    if (!paused.has(primary.tenantId)) await tick(workspace(root, primary));
+    for await (const member of root
+      .collection("web_members")
+      .find(
+        { active: true },
+        { projection: { tenantId: 1, professionalId: 1 } },
+      ))
+      if (!paused.has(member.tenantId)) await tick(workspace(root, member));
+    return json({ ok: true });
   }
-  const db = await connect();
+  const root = await connect();
   const token = req.cookies.get("pulso_session")?.value;
   if (post && path === "logout") {
     if (token)
-      await db
+      await root
         .collection("web_auth")
         .updateOne(
-          { _id: "professional", digest: hashToken(token) },
+          { digest: hashToken(token) },
           { $unset: { digest: 1, expires: 1 } },
         );
     return redirect("/login");
@@ -87,23 +102,51 @@ async function dispatch(req, path) {
       Number(req.headers.get("content-length")) > 2048
     )
       return fail(400);
-    const result = await signIn(db, await req.formData());
+    if (!(await limit(root, "login-ip:" + req.headers.get("x-real-ip"), 30)))
+      return fail(429);
+    const result = await signIn(root, await req.formData());
     return result.token ? redirect("/", result.token) : login(result.status);
   }
   if (post && type !== "application/json") return fail(415);
   if (post && ["check", "submit"].includes(path)) {
-    if (!(await limit(db, "survey:" + req.headers.get("x-real-ip"), 90)))
+    if (!(await limit(root, "survey:" + req.headers.get("x-real-ip"), 90)))
       return fail(429);
     const raw = await req.text();
     if (raw.length > 1024) return fail(413);
     const data = JSON.parse(raw);
-    const code = await answer(db, data.token, data.answers, path === "submit");
+    const code = await answer(
+      root,
+      data.token,
+      data.answers,
+      path === "submit",
+      data.routine,
+    );
     if (path === "check" && [200, 409].includes(code))
       return json({ used: code === 409 });
     return code === 201 ? json({ ok: true }, 201) : fail(code);
   }
-  const session = await sessionFor(db, token);
-  if (!session) return fail(401);
+  const session = await sessionFor(root, token);
+  const expected = req.headers.get("x-pulso-professional");
+  if (!session || (expected && expected !== session.professionalId))
+    return fail(401);
+  if (!post && path === "team") {
+    if (session.role !== "owner") return fail(403);
+    const members = await root
+      .collection("web_members")
+      .find(
+        { tenantId: session.tenantId, active: true },
+        { projection: { professionalId: 1, role: 1 } },
+      )
+      .toArray();
+    if (session.tenantId === primary.tenantId)
+      members.unshift({
+        _id: session.username,
+        professionalId: primary.professionalId,
+        role: primary.role,
+      });
+    return json(members);
+  }
+  const db = workspace(root, session);
   const data = post ? await req.json() : null;
   if (post && (!data || typeof data !== "object" || Array.isArray(data)))
     return fail(400);
@@ -156,7 +199,7 @@ async function dispatch(req, path) {
   if (post || file || path === "profiles")
     await db.collection("web_audit").insertOne({
       at: new Date(),
-      actor: "professional",
+      actor: session.professionalId,
       route: file ? "file" : path,
       id: file ? file[1] : data?.action === "create" ? undefined : id,
       action: [

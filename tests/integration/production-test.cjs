@@ -140,6 +140,7 @@ if (!url) throw Error("Usar npm run test:panel");
     await click("Documentos");
     const file = await page.getByText("Descargar").getAttribute("href");
     assert.deepEqual(await (await page.request.get(url + file)).body(), pdf);
+    await click("Abrir menú");
     await click("Agenda");
     await page.fill("input[type=date]", date);
     await page.locator(".visit").waitFor();
@@ -151,6 +152,7 @@ if (!url) throw Error("Usar npm run test:panel");
     console.log(
       "OK ficha, reintento de evolución, historia, PDF y cita después de recargar",
     );
+    await click("Abrir menú");
     await click("Pacientes");
     await click("＋ Nuevo paciente");
     await page.locator('[name="name"]').fill("Segunda ficha");
@@ -230,6 +232,7 @@ if (!url) throw Error("Usar npm run test:panel");
       403,
     );
     await page.goto(url);
+    await click("Abrir menú");
     const logout = page.getByRole("button", { name: "Cerrar sesión" });
     assert.equal(
       await logout.evaluate((button) => getComputedStyle(button).color),

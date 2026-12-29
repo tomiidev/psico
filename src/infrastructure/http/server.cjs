@@ -1,3 +1,4 @@
+const { scoreRoutine } = require("../../domain/routine.cjs");
 const { validAnswers } = require("../../domain/followup.cjs");
 const http = require("node:http"),
   fs = require("node:fs"),
@@ -18,6 +19,12 @@ const ip = !demo
       .flat()
       .find((x) => x.address.startsWith("192.168."))?.address ||
     "127.0.0.1";
+const publicSurvey =
+  demo &&
+  !process.env.PULSO_TEST &&
+  process.env.PULSO_URL?.startsWith("https://")
+    ? new URL(process.env.PULSO_URL)
+    : null;
 const port = Number(process.env.PORT || 4872);
 const store = require("../sqlite/store.cjs")(
   "http://" + ip + ":" + port,
@@ -143,11 +150,12 @@ function handler(local, publicURL) {
       }
       if (local && path === "/invite" && known) {
         const key = store.issue(id, "QR", Date.now());
-        const url = "http://" + ip + ":" + port + "/patient.html#" + key;
+        const base = publicSurvey?.origin ?? "http://" + ip + ":" + port;
+        const url = base + "/patient.html#" + key;
         return send(200, {
           url,
           qr: await qr.toDataURL(url, { width: 240, margin: 2 }),
-          local: ip === "127.0.0.1",
+          local: !publicSurvey && ip === "127.0.0.1",
         });
       }
       if (!demo) return send(404, {});
@@ -157,8 +165,11 @@ function handler(local, publicURL) {
         return send(200, { used: !!(item.state === "Respondido") });
       if (path !== "/submit") return send(404, {});
       if (item.state === "Respondido") return send(409, {});
-      if (!validAnswers(answers)) return send(422, {});
-      if (!store.submit(token, answers)) return send(409, {});
+      const routine = scoreRoutine(data.routine);
+      if ((data.routine !== undefined && !routine) || !validAnswers(answers))
+        return send(422, {});
+      if (!store.submit(token, answers, Date.now(), routine))
+        return send(409, {});
       return send(201, { ok: true });
     } catch {
       send(400, {});
@@ -177,12 +188,6 @@ if (ip !== "127.0.0.1")
     .createServer(handler(false))
     .listen(port, ip, () => console.log("Formulario móvil en " + ip));
 
-if (
-  demo &&
-  !process.env.PULSO_TEST &&
-  process.env.PULSO_URL?.startsWith("https://")
-) {
-  http
-    .createServer(handler(false, new URL(process.env.PULSO_URL)))
-    .listen(port + 2, "127.0.0.1");
+if (publicSurvey) {
+  http.createServer(handler(false, publicSurvey)).listen(port + 2, "127.0.0.1");
 }

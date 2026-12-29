@@ -69,10 +69,13 @@ async function run() {
     await click("Cerrar");
     console.log("OK ficha sin nombre y nombre de directorio conservado");
     await page.setViewportSize({ width: 375, height: 740 });
+    await click("Abrir menú");
+    await page.keyboard.press("Escape");
+    await click("Abrir menú");
     await click("Cerrar sesión");
     await page.waitForURL("**/login");
     await click("Entrar a la demo");
-    await page.locator("#menu").waitFor();
+    await page.getByRole("button", { name: "Abrir menú" }).waitFor();
     assert.deepEqual(errors, []);
     console.log("OK directorio, diseño, gráficos, borrador y revisión");
   } finally {

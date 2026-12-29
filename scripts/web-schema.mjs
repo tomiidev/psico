@@ -1,6 +1,7 @@
 import { MongoClient } from "mongodb";
 import {
   installWebModel,
+  migrateWeb,
   webModel,
 } from "../src/infrastructure/mongodb/web-model.mjs";
 const { MONGODB_URI: uri, MONGODB_DB: name } = process.env;
@@ -8,7 +9,9 @@ if (!uri || !name || ["admin", "local", "config"].includes(name))
   throw Error("Configurá MONGODB_URI y MONGODB_DB en .env.local.");
 const client = new MongoClient(uri, { serverSelectionTimeoutMS: 10000 });
 try {
-  await installWebModel(client.db(name));
+  if (process.argv.includes("--migrate-default"))
+    await migrateWeb(client.db(name));
+  else await installWebModel(client.db(name));
   console.log(
     "Validación web instalada en",
     name,

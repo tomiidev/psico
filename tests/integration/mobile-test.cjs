@@ -26,7 +26,10 @@ const { chromium } = require("playwright-core"),
     await panel.locator("#lookup").fill("lucia");
     assert.equal(await panel.locator(".profile").count(), 1);
     await panel.getByText("Lucía Pereira", { exact: true }).click();
-    await panel.getByText("Generar QR").click();
+    const qr = panel.getByRole("button", {
+      name: "Nueva evaluación presencial (QR)",
+    });
+    await qr.click();
     const url = await panel.locator("dialog a").getAttribute("href");
     await phone.goto(url);
     await phone.getByText("Pregunta 1 de 9").waitFor();
@@ -71,6 +74,27 @@ const { chromium } = require("playwright-core"),
     await panel.locator(".legend b").first().waitFor();
     assert.equal(await panel.locator(".legend b").first().textContent(), "0");
     assert.equal(await panel.locator('circle[fill="#7354bb"]').count(), 2);
+    await panel
+      .getByRole("button", { name: "Seguimiento", exact: true })
+      .click();
+    const summary = panel.locator(".survey > p").first();
+    await summary.getByText("0/27", { exact: true }).waitFor();
+    assert.match(
+      await summary.innerText(),
+      /Próximo envío por correo.*Cada 14 días/s,
+    );
+    let issued = 0;
+    panel.on("request", (req) => {
+      if (new URL(req.url()).pathname === "/invite") issued++;
+    });
+    await qr.click();
+    await panel.getByText("Ya respondió hoy.").waitFor();
+    await panel.getByRole("dialog").getByText("Cancelar").click();
+    assert.equal(issued, 0);
+    await qr.click();
+    await panel.getByText("Generar otro QR").click();
+    await panel.locator("dialog img").waitFor();
+    assert.equal(issued, 1);
     console.log(
       "OK móvil, edición, sincronización, aislamiento y enlace usado",
     );

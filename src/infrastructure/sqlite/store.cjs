@@ -21,6 +21,7 @@ function createStore(
   );
   db.exec(`CREATE TABLE IF NOT EXISTS plans(id TEXT PRIMARY KEY,due INTEGER,period INTEGER,remind INTEGER,active INTEGER,live INTEGER);
  CREATE TABLE IF NOT EXISTS invites(token TEXT PRIMARY KEY,id TEXT,kind TEXT,created INTEGER,expires INTEGER,state TEXT,remindAt INTEGER,reminder TEXT);
+ CREATE TABLE IF NOT EXISTS routines(token TEXT PRIMARY KEY, payload TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS responses(token TEXT PRIMARY KEY,id TEXT,at INTEGER,answers TEXT,total INTEGER);
  UPDATE invites SET state='Verificar envío' WHERE state='Enviando';
  UPDATE invites SET reminder='Verificar envío' WHERE reminder='Enviando';`);
@@ -51,7 +52,7 @@ function createStore(
     );
     return key;
   }
-  function submit(token, answers, at = Date.now()) {
+  function submit(token, answers, at = Date.now(), routine) {
     db.exec("BEGIN IMMEDIATE");
     try {
       const item = lookup(token);
@@ -71,6 +72,8 @@ function createStore(
         "UPDATE invites SET state='Respondido',remindAt=NULL WHERE token=?",
         token,
       );
+      if (routine)
+        run("INSERT INTO routines VALUES(?,?)", token, JSON.stringify(routine));
       db.exec("COMMIT");
       return true;
     } catch (e) {
@@ -81,12 +84,15 @@ function createStore(
   function results() {
     const out = {};
     for (const r of db
-      .prepare("SELECT id,at,answers,total FROM responses ORDER BY at,rowid")
+      .prepare(
+        "SELECT id,at,answers,total,payload FROM responses LEFT JOIN routines USING(token) ORDER BY at,responses.rowid",
+      )
       .all())
       (out[r.id] ??= []).push({
         at: r.at,
         total: r.total,
         answers: JSON.parse(r.answers),
+        ...(r.payload && { routine: JSON.parse(r.payload) }),
       });
     return out;
   }

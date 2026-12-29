@@ -1,3 +1,4 @@
+import { DAY, midnight, ymd, stamp } from "./calendar.mjs";
 export const fmt = (v) =>
   v == null ? "Sin datos" : (v / 100).toFixed(2).replace(".", ",");
 export function change(c) {
@@ -42,26 +43,37 @@ export const statusFor = (c) =>
             : c.fresh
               ? "Sin mediciones"
               : "Al día";
-export function points(p, weeks, dates, stamp) {
-  const fixed = p.fresh
-    ? []
-    : dates
+
+export function trajectory(patient, weeks, dates = [], now = Date.now()) {
+  const records = patient.records ?? [];
+  const simulated = !patient.fresh && dates.length > 0 && !records.length;
+  const end = simulated ? Date.UTC(2026, 11, 22, 3) : now;
+  const start = midnight(ymd(end)) - (weeks * 7 - 1) * DAY;
+  const data = simulated
+    ? dates
         .map((label, i) => ({
           label,
-          q: p.q[i],
-          is: p.is[i],
-          at: Date.UTC(2026, 11, 22 - 7 * (11 - i), 3),
+          q: patient.q[i],
+          is: patient.is[i],
+          at: end - (dates.length - 1 - i) * 7 * DAY,
         }))
-        .slice(-weeks);
-  return fixed
-    .concat(
-      (p.records || []).map((r) => ({
-        label: stamp(r.at),
-        q: r.total,
-        is: null,
-        at: r.at,
-        received: true,
-      })),
-    )
-    .sort((a, b) => a.at - b.at);
+        .slice(-weeks)
+    : records
+        .filter(
+          ({ at, total }) =>
+            Number.isFinite(at) &&
+            at >= start &&
+            at <= end &&
+            Number.isInteger(total) &&
+            total >= 0 &&
+            total <= 27,
+        )
+        .map(({ at, total, routine }) => ({
+          at,
+          label: stamp(at),
+          q: total,
+          ...(routine && { routine, regularity: routine.score }),
+        }))
+        .sort((a, b) => a.at - b.at);
+  return { data, start, end, simulated };
 }

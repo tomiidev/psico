@@ -123,3 +123,74 @@ footer {
   border-top: 1px solid #d8e6e3;
   padding-top: 15px;
 }
+
+.routineLink {
+  background: #e3f4ee;
+  border-color: #a1d6c6;
+  color: #075d56;
+  border-radius: 12px;
+}
+.routineLink small {
+  display: block;
+  font-weight: 400;
+}
+.routineLink span {
+  font-size: 24px;
+}
+.routineForm fieldset {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0 0 12px;
+}
+.routineForm legend {
+  font-weight: 600;
+  margin-bottom: 4px;
+  padding: 0;
+}
+.routineForm input,
+.routineForm select {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 48%;
+  font: inherit;
+  color: inherit;
+  background: white;
+  border: 1px solid #b7ceca;
+  padding: 8px;
+  border-radius: 10px;
+  min-height: 44px;
+}
+.routineForm label {
+  margin-bottom: 10px;
+}
+.routineForm button {
+  border-radius: 10px;
+}
+
+.routinePreview {
+  background: white;
+  border: 1px solid #cfdedb;
+  border-radius: 12px;
+  padding: 12px;
+}
+.routinePreview h2 {
+  font-size: 16px;
+  margin: 0 0 8px;
+}
+.routinePreview dl {
+  margin: 0;
+  font-size: 14px;
+}
+.routinePreview dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px 10px;
+  flex-wrap: wrap;
+  border-top: 1px solid #e2eeeb;
+  padding: 7px 0;
+}
+.routinePreview dd {
+  margin: 0;
+  font-weight: 600;
+}

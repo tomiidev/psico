@@ -1,6 +1,8 @@
 # Pulso en Vercel, Atlas y Resend
 
-Esta variante admite un profesional por base y conserva el modo local de SQLite. Usar datos ficticios durante la validación. La conexión a Atlas arranca vacía y crea colecciones `web_*` independientes. No importa SQLite ni utiliza el esquema experimental de `npm run mongo:init`. No compartir una base entre proyectos, profesionales, previews o entornos.
+Esta variante admite varios consultorios y profesionales por base. Antes del despliegue, seguí la [guía de instalación y migración multitenant](multitenant.md). SQLite local sigue siendo individual. Usar datos ficticios durante la validación. La conexión a Atlas arranca vacía y crea colecciones `web_*` independientes. No importa SQLite ni utiliza el esquema experimental de `npm run mongo:init`. No compartir una base entre proyectos, previews o entornos.
+
+Para habilitar el [panel de superadministración](multitenant.md#panel-de-superadministración) en /admin, generá una credencial independiente con `npm run admin:init` y configurá `PULSO_ADMIN_ACCOUNT` en el servidor.
 
 ## Configuración
 
@@ -33,6 +35,6 @@ Usar siempre el dominio canónico de PULSO_URL. Las escrituras verifican el orig
 ## Operación y límites
 
 - /cron exige Authorization Bearer con CRON_SECRET. Vercel Cron se configura en vercel.json para las 12 UTC, alrededor de las 9 de Uruguay. En [Hobby](https://vercel.com/docs/cron-jobs/usage-and-pricing) se ejecuta una vez al día dentro de esa hora. Las fechas son la primera hora admisible. Se procesan hasta diez planes y diez recordatorios por ejecución, sujetos al tiempo de la función. Para más volumen o precisión, aumentar la frecuencia en un plan compatible y supervisar los atrasos. Enviar ahora no espera al cron. El correo vence a las 72 horas y el recordatorio es elegible a partir de 24 horas.
-- Las sesiones duran 24 horas. Un nuevo inicio revoca la sesión anterior. El registro web_audit cubre escrituras del panel, consultas de directorio y descargas. No equivale a una auditoría clínica completa.
+- Las sesiones duran 24 horas. Un nuevo inicio revoca la sesión anterior de esa cuenta. El registro web_audit cubre escrituras del panel, consultas de directorio y descargas. No equivale a una auditoría clínica completa.
 - Antes de usar datos reales, validar permisos, copias y restauración en Atlas, retención, privacidad, monitoreo de errores y protocolo profesional de revisión. Las copias SQLite no cubren Atlas. El cuestionario sigue siendo de demostración. La agenda se almacena en un documento y las notas dentro de cada ficha. El panel carga el conjunto completo. Evaluar paginación y separación de históricos antes de escalar.
 - Verificación aislada con Node 24 y Edge instalados: `npm run build`, `npm run test:cloud`, `npm test` y `npm run test:panel`. La prueba cloud levanta MongoDB temporal y Next en 127.0.0.1:3178. Intercepta las llamadas a Resend. No utiliza datos de Atlas.

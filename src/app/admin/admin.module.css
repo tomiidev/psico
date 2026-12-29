@@ -1,0 +1,349 @@
+:global(body):has(.admin) {
+  margin: 0;
+  background: #f3f6f8;
+}
+.admin {
+  --ink: #183544;
+  --green: #096961;
+  --line: #dae4e8;
+  color: var(--ink);
+  font:
+    14px/1.5 "Segoe UI",
+    Arial,
+    sans-serif;
+  min-height: 100vh;
+  background: #f3f6f8;
+}
+.admin * {
+  box-sizing: border-box;
+}
+.admin main,
+.bar > div {
+  width: min(1152px, 93%);
+  margin: auto;
+}
+.bar {
+  background: #193342;
+  color: white;
+}
+.bar > div,
+.brand,
+.heading,
+.tools,
+.buttons,
+.metrics button,
+.badge {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.bar > div {
+  height: 70px;
+}
+.brand {
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: -0.8px;
+}
+.bar span {
+  border-left: 1px solid #54707b;
+  padding-left: 16px;
+  color: #d9e8ed;
+}
+.admin button,
+.admin input,
+.admin select {
+  font: inherit;
+  border-radius: 8px;
+  color: inherit;
+  padding: 10px 14px;
+  background: white;
+  border: 1px solid #cddade;
+  min-width: 0;
+}
+.admin button {
+  background: var(--green);
+  border: 0;
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.admin button:hover {
+  filter: brightness(0.93);
+}
+.admin button:disabled {
+  opacity: 0.55;
+}
+.admin :focus-visible {
+  outline: 3px solid #46b6ac;
+  outline-offset: 2px;
+}
+.admin .exit {
+  margin-left: auto;
+  background: transparent;
+  border: 1px solid #64808e;
+  padding: 7px 13px;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin: 36px 0 24px;
+}
+.metrics button {
+  background: white;
+  color: #506673;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 21px;
+  text-align: left;
+  font-weight: 500;
+  white-space: normal;
+}
+.metrics button[aria-pressed="true"] {
+  border-color: var(--green);
+  box-shadow: inset 0 0 0 1px var(--green);
+  background: #f7fffd;
+}
+.metrics span {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #dff4ee;
+  color: var(--green);
+  flex-shrink: 0;
+}
+.metrics button:nth-child(2) span {
+  background: #e9f0fe;
+  color: #345e99;
+}
+.metrics button:nth-child(3) span {
+  background: #f2ecfe;
+  color: #7954ae;
+}
+.metrics button:nth-child(4) span {
+  background: #fff3dd;
+  color: #a16112;
+}
+.metrics b {
+  display: block;
+  color: var(--ink);
+  font-size: 27px;
+  line-height: 1.25;
+}
+.admin section,
+.login form,
+.admin dialog {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 4px 14px #19334206;
+  color: var(--ink);
+  padding: 0;
+}
+.admin section {
+  overflow: hidden;
+}
+.heading,
+.tools {
+  justify-content: space-between;
+  padding: 24px;
+}
+.admin h1,
+.admin h2 {
+  margin: 0;
+  font-size: 24px;
+  letter-spacing: -0.6px;
+}
+.tools {
+  padding-top: 0;
+  justify-content: start;
+}
+.tools > div {
+  position: relative;
+  width: min(380px, 100%);
+}
+.tools svg {
+  position: absolute;
+  top: 11px;
+  left: 12px;
+  color: #748893;
+}
+.tools input {
+  width: 100%;
+  padding-left: 40px;
+}
+.scroll {
+  overflow: auto;
+}
+.admin table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: left;
+  white-space: nowrap;
+}
+.admin td,
+.admin th {
+  padding: 16px 24px;
+  border-top: 1px solid #e3ebee;
+}
+.admin th {
+  color: #526875;
+  background: #f7f9fb;
+  font-size: 13px;
+  padding-block: 12px;
+}
+.admin td:first-child {
+  font-weight: 600;
+}
+.admin small {
+  display: block;
+  font-weight: 400;
+  color: #617581;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.admin td:last-child,
+.admin th:last-child {
+  text-align: right;
+}
+.admin .link {
+  background: transparent;
+  color: var(--green);
+  padding: 7px 9px;
+}
+.admin .link:hover {
+  background: #e7f4f2;
+}
+.badge {
+  display: inline-flex;
+  gap: 6px;
+  background: #e3f6ee;
+  color: #0d674c;
+  border-radius: 50px;
+  padding: 4px 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.badge:before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.badge[data-status="trial"] {
+  color: #8a5612;
+  background: #fff2d6;
+}
+.badge[data-status="suspended"] {
+  color: #9c3736;
+  background: #fceae9;
+}
+.admin dialog,
+.login form {
+  width: min(440px, 94vw);
+  padding: 28px;
+}
+.admin dialog::backdrop {
+  background: #102b3d66;
+  backdrop-filter: blur(3px);
+}
+.admin form,
+.admin label {
+  display: grid;
+  gap: 16px;
+}
+.admin label {
+  font-weight: 600;
+  gap: 6px;
+}
+.admin label input,
+.admin label select {
+  font-weight: 400;
+  width: 100%;
+}
+.buttons {
+  justify-content: flex-end;
+}
+.login {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+}
+.login a {
+  color: var(--green);
+  text-align: center;
+}
+.login .brand {
+  margin-bottom: 8px;
+}
+.admin [role="alert"] {
+  color: #962f32;
+}
+.admin [role="status"] {
+  color: var(--green);
+}
+.admin section p {
+  margin: 0 24px 20px;
+}
+.admin .empty {
+  padding: 42px 0;
+  text-align: center;
+  color: #536976;
+}
+@media (max-width: 950px) {
+  .metrics {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin: 20px 0;
+  }
+  .metrics button {
+    padding: 14px;
+  }
+}
+@media (max-width: 620px) {
+  .bar span,
+  .metrics span {
+    display: none;
+  }
+  .metrics button {
+    font-size: 13px;
+    padding: 12px;
+  }
+  .metrics b {
+    font-size: 23px;
+  }
+  .tools {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .tools > div {
+    width: 100%;
+  }
+  .heading,
+  .tools {
+    padding: 14px;
+    flex-wrap: wrap;
+  }
+  .tools {
+    padding-top: 0;
+  }
+  .admin h1 {
+    font-size: 19px;
+  }
+  .admin td,
+  .admin th {
+    padding: 12px;
+  }
+  .heading button {
+    font-size: 13px;
+    padding: 10px;
+  }
+  .admin dialog {
+    padding: 20px;
+  }
+}

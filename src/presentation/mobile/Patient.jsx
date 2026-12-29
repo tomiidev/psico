@@ -1,9 +1,12 @@
+import { RoutineAnswers } from "../RoutineAnswers";
+import routines from "../../domain/routine.cjs";
 import { Notifications, toast } from "../Notifications";
 import { useState, useEffect, useRef } from "react";
 import { questions, options } from "../../domain/questions.mjs";
 
 export function Questionnaire({ request, token }) {
   const [step, set] = useState("loading"),
+    [routine, setRoutine] = useState(),
     [answers, save] = useState([]),
     [editing, edit] = useState(false),
     [busy, lock] = useState(false),
@@ -15,6 +18,7 @@ export function Questionnaire({ request, token }) {
     try {
       const result = await request(submit ? "submit" : "check", {
         token,
+        routine: submit ? routine : undefined,
         answers: submit ? answers : undefined,
       });
       if (submit && !result.used) toast.success("Respuestas recibidas");
@@ -110,10 +114,23 @@ export function Questionnaire({ request, token }) {
             )}
             {step === 0 && (
               <small>
-                Solo al enviar, el panel profesional de prueba recibirá tus
-                respuestas. Podés cerrar sin enviar.
+                Al terminar las 9 preguntas podés agregar tus rutinas de los
+                últimos 7 días. Solo al enviar, el panel profesional de prueba
+                recibirá tus respuestas. Podés cerrar sin enviar.
               </small>
             )}
+          </>
+        ) : step === "routine" ? (
+          <>
+            {help}
+            <RoutineForm
+              value={routine}
+              cancel={() => set("review")}
+              done={(value) => {
+                setRoutine(value);
+                set("review");
+              }}
+            />
           </>
         ) : step === "review" ? (
           <>
@@ -126,6 +143,36 @@ export function Questionnaire({ request, token }) {
             {help}
             <h1>Revisá tus respuestas</h1>
             <p>Tocá una respuesta para cambiarla antes de enviar.</p>
+            <button
+              className="routineLink"
+              disabled={busy}
+              onClick={() => set("routine")}
+            >
+              <div>
+                {routine ? "Editar rutinas" : "Agregar rutinas"}
+                <small>
+                  {routine
+                    ? "Se incluirán al enviar"
+                    : "Opcional · Últimos 7 días"}
+                </small>
+              </div>
+              <span aria-hidden="true">→</span>
+            </button>
+            {routine && (
+              <>
+                <section className="routinePreview">
+                  <h2>Tus respuestas de rutinas</h2>
+                  <RoutineAnswers routine={routine} />
+                </section>
+                <button
+                  disabled={busy}
+                  className="back"
+                  onClick={() => setRoutine(undefined)}
+                >
+                  Quitar rutinas
+                </button>
+              </>
+            )}
             <button
               className="submit"
               aria-busy={busy}
@@ -181,5 +228,77 @@ export function Questionnaire({ request, token }) {
         esperes una respuesta del formulario.
       </footer>
     </>
+  );
+}
+
+function RoutineForm({ value, cancel, done }) {
+  function days(name, label) {
+    return (
+      <select
+        aria-label={label}
+        required
+        name={name}
+        defaultValue={value?.[name] ?? ""}
+      >
+        <option value="" disabled>
+          Días
+        </option>
+        {Array.from({ length: 8 }, (_, i) => (
+          <option key={i} value={i}>
+            {i} de 7
+          </option>
+        ))}
+      </select>
+    );
+  }
+  return (
+    <form
+      className="routineForm"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const fields = Object.fromEntries(new FormData(e.currentTarget));
+        for (const key of Object.keys(fields))
+          if (!Object.hasOwn(routines.habits, key))
+            fields[key] = Number(fields[key]);
+        done(fields);
+      }}
+    >
+      <small>Últimos 7 días · Opcional</small>
+      <h1>Tus rutinas</h1>
+      <p>
+        Indicá tu hora habitual y en cuántos días la mantuviste, hasta una hora
+        antes o después.
+      </p>
+      {Object.entries(routines.habits).map(([key, label]) => (
+        <fieldset key={key}>
+          <legend>{label}</legend>
+          <div className="line">
+            <input
+              aria-label={"Hora de " + label.toLowerCase()}
+              type="time"
+              required
+              name={key}
+              defaultValue={value?.[key]}
+            />
+            {days(key + "Days", "Días de " + label.toLowerCase())}
+          </div>
+        </fieldset>
+      ))}
+      <p>¿Cuántos días hiciste lo siguiente?</p>
+      <label className="line">
+        Actividad física {days("activity", "Actividad física")}
+      </label>
+      <label className="line">Siesta {days("naps", "Siesta")}</label>
+      <small>
+        Al enviar, el profesional verá tus horarios y un porcentaje de
+        regularidad. Podés omitir esta sección.
+      </small>
+      <button className="submit" type="submit">
+        Incluir en el resumen
+      </button>
+      <button className="back" type="button" onClick={cancel}>
+        Volver sin cambios
+      </button>
+    </form>
   );
 }

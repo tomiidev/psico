@@ -1,14 +1,17 @@
-export async function request(path, data) {
+export async function request(path, data, professionalId) {
+  const headers = professionalId
+    ? { "X-Pulso-Professional": professionalId }
+    : {};
   const response = await fetch(
     "/" + path,
     data
       ? {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { ...headers, "Content-Type": "application/json" },
           body: JSON.stringify(data),
           signal: AbortSignal.timeout(30000),
         }
-      : { signal: AbortSignal.timeout(4500) },
+      : { headers, signal: AbortSignal.timeout(4500) },
   );
   const expires = Number(response.headers.get("X-Session-Expires"));
   if (expires)

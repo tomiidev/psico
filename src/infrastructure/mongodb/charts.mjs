@@ -10,9 +10,9 @@ const current = ({ version, rows }) => ({
 });
 export async function calendar(db, data) {
   const agenda = db.collection("web_agenda");
-  if (!data) return current(await agenda.findOne({ _id: "main" }));
+  if (!data) return current(await agenda.findOne({ _id: db.agendaId }));
   return atomic(db, async (opts) => {
-    const a = await agenda.findOne({ _id: "main" }, opts);
+    const a = await agenda.findOne({ _id: db.agendaId }, opts);
     const { rows } = a;
     if (
       !(await db
@@ -50,7 +50,7 @@ export async function calendar(db, data) {
         );
     }
     a.version++;
-    await agenda.replaceOne({ _id: "main" }, a, opts);
+    await agenda.replaceOne({ _id: db.agendaId }, a, opts);
     return {
       ...current(a),
       affected: result.rows.length,
@@ -61,22 +61,23 @@ export async function calendar(db, data) {
 export async function profiles(db) {
   const charts = await db
     .collection("web_charts")
-    .find({}, { projection: { plan: 0, serial: 0 } })
+    .find(
+      {},
+      { projection: { plan: 0, serial: 0, tenantId: 0, professionalId: 0 } },
+    )
     .toArray();
   return Object.fromEntries(charts.map(({ _id, ...chart }) => [_id, chart]));
 }
 export async function cancel(db, id, opts, all = false) {
-  await db
-    .collection("web_invites")
-    .updateMany(
-      {
-        id,
-        ...(all ? {} : { kind: { $ne: "QR" } }),
-        state: { $in: ["Pendiente", "Enviando", "Verificar envío"] },
-      },
-      { $set: { state: "Cancelado" }, $unset: { remindAt: 1 } },
-      opts,
-    );
+  await db.collection("web_invites").updateMany(
+    {
+      id,
+      ...(all ? {} : { kind: { $ne: "QR" } }),
+      state: { $in: ["Pendiente", "Enviando", "Verificar envío"] },
+    },
+    { $set: { state: "Cancelado" }, $unset: { remindAt: 1 } },
+    opts,
+  );
 }
 export function update(db, data) {
   return atomic(db, async (opts) => {
@@ -84,10 +85,15 @@ export function update(db, data) {
     const receipts = db.collection("web_receipts"),
       charts = db.collection("web_charts");
     const digest = hashToken(JSON.stringify(data));
+    let receiptId;
     if (requestId !== undefined) {
       if (typeof requestId !== "string" || !/^[a-f0-9-]{36}$/.test(requestId))
         return;
-      const previous = await receipts.findOne({ _id: requestId }, opts);
+      receiptId =
+        db.professionalId === "professional"
+          ? requestId
+          : db.professionalId + ":" + requestId;
+      const previous = await receipts.findOne({ _id: receiptId }, opts);
       if (previous)
         return previous.digest === digest ? previous.result : undefined;
     }
@@ -100,7 +106,7 @@ export function update(db, data) {
     if (action === "archive" || action === "reactivate") {
       const a = await db
         .collection("web_agenda")
-        .findOne({ _id: "main" }, opts);
+        .findOne({ _id: db.agendaId }, opts);
       if (action === "archive") {
         if (
           a.rows.some(
@@ -116,7 +122,7 @@ export function update(db, data) {
       }
       await db
         .collection("web_agenda")
-        .updateOne({ _id: "main" }, { $inc: { version: 1 } }, opts);
+        .updateOne({ _id: db.agendaId }, { $inc: { version: 1 } }, opts);
       c.archived = action === "archive";
       result = { id: c._id, archived: c.archived };
     } else if (action === "draft") {
@@ -213,7 +219,7 @@ export function update(db, data) {
     if (create) await charts.insertOne(c, opts);
     else await charts.replaceOne({ _id: c._id }, c, opts);
     if (requestId)
-      await receipts.insertOne({ _id: requestId, digest, result }, opts);
+      await receipts.insertOne({ _id: receiptId, digest, result }, opts);
     return result;
   });
 }
