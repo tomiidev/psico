@@ -10,6 +10,9 @@ module.exports = function (db, contacts, run, get, contact) {
  CREATE TABLE IF NOT EXISTS corrections(id TEXT,note INTEGER,version INTEGER,at INTEGER,body TEXT,reason TEXT,PRIMARY KEY(id,note,version));
  CREATE TABLE IF NOT EXISTS notes(id TEXT,at INTEGER,body TEXT,path TEXT);
  CREATE TABLE IF NOT EXISTS documents(id TEXT,title TEXT,at INTEGER,content BLOB)`);
+  db.exec(
+    "CREATE TABLE IF NOT EXISTS therapy(id TEXT PRIMARY KEY,payload TEXT NOT NULL)",
+  );
   if (
     !db
       .prepare("PRAGMA table_info(notes)")
@@ -65,6 +68,8 @@ module.exports = function (db, contacts, run, get, contact) {
       (out[id] ??= {}).email = email;
     for (const { id } of read(db, "SELECT id FROM archived"))
       if (out[id]) out[id].archived = true;
+    for (const { id, payload } of read(db, "SELECT id,payload FROM therapy"))
+      if (out[id]) out[id].therapy = JSON.parse(payload);
     for (const { id, kind, content } of read(db, "SELECT * FROM drafts")) {
       if (!out[id]) continue;
       const value = JSON.parse(content);
@@ -166,6 +171,12 @@ module.exports = function (db, contacts, run, get, contact) {
         id,
         kind,
         JSON.stringify(clean),
+      ),
+    therapy: (id, value) =>
+      run(
+        "INSERT OR REPLACE INTO therapy VALUES(?,?)",
+        id,
+        JSON.stringify(value),
       ),
     hasOpenSessions: (id, at) =>
       get(

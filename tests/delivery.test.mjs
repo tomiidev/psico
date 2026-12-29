@@ -77,6 +77,7 @@ test("el envío inmediato se inicia después de confirmar el plan", async () => 
     active: true,
     due: 0,
     confirmLive: true,
+    contactConsent: true,
   };
   await savePlan(command, true, {
     async transaction(work) {

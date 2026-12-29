@@ -67,7 +67,7 @@ export function displayState({ state, created, expires }, now) {
   return state;
 }
 export async function sendSingle(
-  { id, email, confirmLive },
+  { id, email, confirmLive, contactConsent },
   real,
   { reserve, deliver },
 ) {

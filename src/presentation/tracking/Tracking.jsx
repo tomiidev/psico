@@ -561,8 +561,13 @@ export function Configuration({ id }) {
       now = e.nativeEvent.submitter?.name === "now",
       due = now ? Date.now() : parseLocalDateTime(f.due.value);
     const confirmLive = !!f.confirmLive?.checked;
+    const contactConsent = !!f.contactConsent?.checked;
     if (e.nativeEvent.submitter?.name === "once") {
       if (!confirmLive) return warn("Confirmá el envío real a esta dirección.");
+      if (!contactConsent)
+        return warn(
+          "Confirmá que el paciente autorizó el contacto por correo.",
+        );
       if (busy) return;
       lock("once");
       try {
@@ -570,6 +575,7 @@ export function Configuration({ id }) {
           id,
           email: f.address.value.trim(),
           confirmLive,
+          contactConsent,
         });
         refresh();
         if (state === "Pendiente") {
@@ -596,10 +602,11 @@ export function Configuration({ id }) {
     if (
       (now && !active) ||
       (active && !now && due < Date.now()) ||
+      (active && live && !contactConsent) ||
       (active && live && !confirmLive)
     )
       return warn(
-        "Verificá la fecha futura, la activación y la confirmación del envío.",
+        "Verificá la fecha futura y confirmá la autorización del paciente y el envío.",
       );
     lock(now ? "now" : "save");
     const email = f.address.value.trim();
@@ -609,6 +616,7 @@ export function Configuration({ id }) {
         email,
         period: +f.period.value,
         remind: f.remind.checked,
+        contactConsent,
         active,
         due,
         confirmLive,
@@ -688,6 +696,16 @@ export function Configuration({ id }) {
               defaultChecked={plan?.remind !== 0}
             />{" "}
             Recordar a partir de las 24 h si sigue pendiente
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              id="contactConsent"
+              defaultChecked={
+                plan?.contactConsent === 1 || plan?.contactConsent === true
+              }
+            />{" "}
+            El paciente autorizó recibir estos avisos por correo
           </label>
           <label>
             <input

@@ -42,16 +42,22 @@ export async function changeChart(
   } else if (action === "correct") {
     const { body, reason, note, version } = data;
     const n = c.notes.find((x) => x.num === note);
+    const corrections = n?.corrections ?? [];
     if (
       !n ||
-      n.corrections.length !== version ||
+      corrections.length !== version ||
       !chartRules.validCorrection(data) ||
       body === n.body
     )
       return;
     result = { at: now(), version: version + 1 };
-    n.corrections.push({ ...result, body, reason: reason.trim() });
+    n.corrections = [...corrections, { ...result, body, reason: reason.trim() }];
     n.body = body;
+  } else if (action === "therapy") {
+    const clean = chartRules.cleanTherapy(data.value);
+    if (!clean) return;
+    c.therapy = clean;
+    result = { id: c.id, therapy: clean };
   } else {
     const apply = applyProfile(
       {

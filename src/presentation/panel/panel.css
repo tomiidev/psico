@@ -309,11 +309,441 @@ textarea {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.evolutionSessions {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+.evolutionSession {
+  min-width: 0;
+  border: 1px solid #dce6e8;
+  border-radius: 8px;
+  background: #fff;
+  overflow: hidden;
+}
+.evolutionSession > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 62px;
+  padding: 11px 15px;
+  color: #263f46;
+  cursor: pointer;
+  list-style: none;
+}
+.evolutionSession > summary::-webkit-details-marker {
+  display: none;
+}
+.evolutionSession > summary::after {
+  content: "⌄";
+  flex: 0 0 auto;
+  color: #62777d;
+  font-size: 19px;
+  line-height: 1;
+  transition: transform 140ms ease;
+}
+.evolutionSession[open] > summary::after {
+  transform: rotate(180deg);
+}
+.evolutionSessionHeading {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.evolutionSessionHeading strong {
+  font-size: var(--type-label);
+  font-weight: 700;
+}
+.evolutionSessionHeading small {
+  color: #64777d;
+  font-size: var(--type-caption);
+  font-weight: 400;
+}
+.evolutionSession > summary:hover {
+  background: #f5f7f8;
+}
+.evolutionSession > summary small {
+  flex: 0 0 auto;
+  color: #64777d;
+}
+.evolutionSession[open] > summary {
+  border-bottom: 1px solid #e2eaeb;
+  background: #f8f9fa;
+}
+.evolutionSessionNotes {
+  display: grid;
+  gap: 0;
+  padding: 0 15px;
+  background: #fff;
+}
+.evolutionSessionNotes .evolutionEntry {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: #fff;
+}
+.evolutionSessionNotes .evolutionEntry + .evolutionEntry {
+  border-top: 1px solid #e6edef;
+}
+.attendanceSummary {
+  display: grid;
+  gap: 12px;
+  border-radius: 7px;
+  background: linear-gradient(120deg, #f5faf9, #fff 72%);
+}
+.attendanceSummaryHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.attendanceSummaryHeading p {
+  margin: 4px 0 0;
+  font-size: var(--type-small);
+}
+.attendanceRate {
+  display: grid;
+  justify-items: end;
+  color: #09685e;
+}
+.attendanceRate strong {
+  font-size: 24px;
+  line-height: 1.15;
+}
+.attendanceRate small {
+  font-size: var(--type-caption);
+}
+.attendanceStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.attendanceStat {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid #e2e9eb;
+  border-radius: 6px;
+  background: #fff;
+}
+.attendanceStat strong {
+  color: #29474e;
+  font-size: 20px;
+  line-height: 1.2;
+}
+.attendanceStat span {
+  color: #53696f;
+  font-size: var(--type-caption);
+}
+.attendanceStat.attended strong {
+  color: #09685e;
+}
+.attendanceStat.noShow strong {
+  color: #98433c;
+}
+.attendanceRateTrack {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #f4e8e5;
+}
+.attendanceRateTrack span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #169786;
+}
+.attendanceSummaryEmpty {
+  margin: 0;
+  font-size: var(--type-small);
+}
+@media (max-width: 480px) {
+  .attendanceStats {
+    gap: 6px;
+  }
+  .attendanceStat {
+    padding: 9px 8px;
+  }
+  .attendanceStat span {
+    overflow-wrap: anywhere;
+  }
+}
+.evolutionEntry {
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+}
+.evolutionNoteHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 0 8px;
+}
+.evolutionNoteHeader small {
+  display: block;
+  margin-top: 3px;
+  color: #6a7d82;
+  font-size: var(--type-caption);
+}
+.evolutionNoteActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.evolutionCorrectionForm {
+  margin: 8px 0 14px;
+  padding: 14px;
+  border: 1px solid #dce5e8;
+  border-radius: 7px;
+  background: #f7f9fa;
+}
+.evolutionCorrectionHeading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.evolutionCorrectionHeading h4 {
+  margin: 0;
+  color: #29474e;
+  font-size: var(--type-label);
+}
+.evolutionCorrectionHeading p {
+  margin: 4px 0 0;
+  font-size: var(--type-caption);
+}
+.evolutionCorrectionHeading .audioUpload {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 5px 10px;
+  border: 1px solid #dce4e7;
+  border-radius: 7px;
+  background: #f5f7f8;
+  color: #53676f;
+  font-size: var(--type-small);
+  font-weight: 600;
+  cursor: not-allowed;
+}
+.evolutionCorrectionHeading .audioUpload:disabled {
+  opacity: 1;
+  background: #f5f7f8;
+  color: #53676f;
+}
+.evolutionCorrectionHeading .audioUpload svg {
+  display: block;
+}
+.evolutionCorrectionForm label {
+  margin-top: 10px;
+  color: #334b53;
+  font-size: var(--type-small);
+  font-weight: 600;
+}
+.evolutionCorrectionForm textarea,
+.evolutionCorrectionForm input {
+  border-radius: 5px;
+}
+.evolutionCorrectionForm textarea {
+  min-height: 150px;
+  line-height: 1.55;
+}
+.evolutionCorrectionActions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.evolutionEntry > .entry {
+  margin: 0;
+  padding: 6px 0 14px;
+  background: #fff;
+  color: #293d43;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.evolutionEntry > details {
+  margin: 0 0 12px;
+  padding: 9px 11px;
+  border: 1px solid #e2e9eb;
+  border-radius: 5px;
+  background: #f8fafb;
+}
+.evolutionEntry > details summary {
+  color: #385b60;
+  cursor: pointer;
+  font-size: var(--type-small);
+  font-weight: 600;
+}
+.evolutionEntry > details .entry {
+  padding: 9px 0;
+  margin: 0;
+  line-height: 1.6;
+}
+.evolutionEntry > form {
+  padding: 12px 0;
+  border-top: 1px solid #e6edef;
+}
+@media (max-width: 620px) {
+  .evolutionSession > summary {
+    gap: 8px;
+    padding: 10px 11px;
+  }
+  .evolutionSessionNotes {
+    padding: 0 11px;
+  }
+  .evolutionNoteHeader {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .evolutionCorrectionForm {
+    padding: 11px;
+  }
+  .evolutionCorrectionHeading {
+    align-items: flex-start;
+  }
+}
 section + section {
   margin-top: 10px;
 }
 .grid section {
   margin: 0;
+}
+.therapyPage {
+  display: grid;
+  gap: 14px;
+}
+.therapyIntro {
+  border-color: #cfe3df;
+  background: linear-gradient(120deg, #f2faf8, #fff 70%);
+  padding: 18px 20px;
+}
+.therapyIntro h2 {
+  margin-top: 4px;
+}
+.therapyIntro p {
+  max-width: 680px;
+  margin-bottom: 0;
+}
+.therapyEyebrow,
+.therapyStep {
+  display: block;
+  color: var(--g);
+  font-size: var(--type-caption);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.therapyGrid {
+  grid-template-columns: 1fr;
+  align-items: start;
+  gap: 14px;
+  margin: 0;
+}
+.therapyCard {
+  min-width: 0;
+  padding: 18px;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px #1933420a;
+}
+.therapySectionHead {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 14px;
+}
+.therapySectionHead h2 {
+  margin-top: 5px;
+}
+.therapySectionHead p {
+  margin-bottom: 0;
+}
+.therapyObjective,
+.therapySession {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fbfcfd;
+  padding: 12px;
+  margin-top: 8px;
+}
+.therapyObjective p {
+  color: #203440;
+  margin: 0 0 8px;
+}
+.therapyObjective label,
+.therapyForm label {
+  color: #334b53;
+  font-size: var(--type-small);
+  font-weight: 600;
+}
+.therapyObjective select {
+  margin-left: 8px;
+  border-radius: 5px;
+}
+.therapyForm {
+  margin-top: 14px;
+}
+.therapyForm.therapySessionForm {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 16px;
+  align-items: start;
+}
+.therapyForm.therapySessionForm .therapyDate,
+.therapyForm.therapySessionForm button {
+  grid-column: 1 / -1;
+}
+.therapyForm textarea {
+  min-height: 76px;
+  border-radius: 5px;
+  line-height: 1.45;
+}
+.therapyForm textarea::placeholder {
+  color: #84949a;
+  font-weight: 400;
+}
+.therapyForm input {
+  border-radius: 5px;
+}
+.therapyForm button {
+  min-height: 40px;
+  border-radius: 5px;
+}
+.therapyDate {
+  max-width: 240px;
+}
+.therapyEmpty {
+  border-radius: 5px;
+  background: #f5f8f9;
+  padding: 10px 12px;
+  font-size: var(--type-small);
+}
+.therapyHistory {
+  border-top: 1px solid var(--line);
+  margin-top: 18px;
+  padding-top: 15px;
+}
+.therapyHistory h3 {
+  margin-bottom: 8px;
+}
+.therapySession strong {
+  display: block;
+  color: var(--g);
+  margin: 0 0 8px;
+}
+.therapySession p {
+  margin: 5px 0 0;
+}
+@media (max-width: 620px) {
+  .therapyForm.therapySessionForm {
+    grid-template-columns: 1fr;
+  }
 }
 label {
   display: block;
@@ -871,6 +1301,36 @@ textarea:focus {
   background: #fcecea;
   border-color: #edc5bf;
   color: #973c33;
+}
+.agendaDay .attendanceNoShow:hover {
+  background: #fff0ee;
+  border-color: #efc4bf;
+  color: #98433c;
+}
+.agendaDay .attendanceNoShow[aria-pressed="true"] {
+  background: #fde8e5;
+  border-color: #e8b8b2;
+  color: #8e3c35;
+}
+.attendanceStatus {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  border-radius: 999px;
+  padding: 4px 9px;
+  margin: 6px 0 2px;
+  background: #eef2f4;
+  color: #53676f;
+  font-size: var(--type-caption);
+  font-weight: 650;
+}
+.attendanceStatus.attended {
+  background: #e4f5ee;
+  color: #09685e;
+}
+.attendanceStatus.no_show {
+  background: #fff0ee;
+  color: #98433c;
 }
 .agendaEmpty {
   display: grid;

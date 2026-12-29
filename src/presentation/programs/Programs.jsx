@@ -752,6 +752,7 @@ export function ProgramAssignment({ program, patient: initialPatient }) {
   });
   const { selected, email, emailSaved, busy: contactBusy } = recipient;
   const [saving, setSaving] = useState(false);
+  const [contactConsent, setContactConsent] = useState(false);
   const pageLock = useRef(false);
   const contactRequest = useRef(0);
   const casesRef = useRef(cases);
@@ -869,9 +870,20 @@ export function ProgramAssignment({ program, patient: initialPatient }) {
   async function submit(event) {
     event.preventDefault();
     if (!selected) return;
+    if (tracking.programLive && !contactConsent) {
+      toast.error(
+        "Confirmá que el paciente autorizó recibir el programa por correo.",
+      );
+      return;
+    }
     setSaving(true);
     try {
-      const result = await api.assignProgram(selected.id, program.id, email);
+      const result = await api.assignProgram(
+        selected.id,
+        program.id,
+        email,
+        contactConsent,
+      );
       if (result.state === "Error de envío") {
         toast.error(
           result.reason ||
@@ -987,6 +999,14 @@ export function ProgramAssignment({ program, patient: initialPatient }) {
             placeholder={contactBusy ? "Cargando email…" : "nombre@correo.com"}
           />
         </label>
+        <label className="programConsent">
+          <input
+            type="checkbox"
+            checked={contactConsent}
+            onChange={(event) => setContactConsent(event.target.checked)}
+          />{" "}
+          El paciente autorizó recibir este programa por correo
+        </label>
         <small>
           {contactBusy
             ? "Buscando el correo guardado en la ficha…"
@@ -1002,7 +1022,13 @@ export function ProgramAssignment({ program, patient: initialPatient }) {
           </button>
           <button
             className="primary"
-            disabled={!selected || !email.trim() || contactBusy || saving}
+            disabled={
+              !selected ||
+              !email.trim() ||
+              contactBusy ||
+              saving ||
+              (tracking.programLive && !contactConsent)
+            }
           >
             {saving ? "Enviando…" : "Enviar programa"}
           </button>

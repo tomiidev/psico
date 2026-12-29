@@ -7,24 +7,108 @@ import { prepareNote } from "../../application/consultation.mjs";
 import { today, ymd, stamp } from "../../domain/calendar.mjs";
 import { shortDay } from "../../domain/relations.mjs";
 export function History() {
-  const { p, open } = usePanel();
-  const notes = p.fresh
-    ? p.notes
-    : [...p.notes, { body: p.note + "\n" + p.plan, date: "8 dic" }];
-  return notes.length ? (
-    notes.map((n, i) => <Entry key={n.at || i} n={n} p={p} />)
-  ) : (
+  const { p, open, calendar } = usePanel();
+  const notes =
+    p.notes.length || p.fresh
+      ? p.notes
+      : [{ body: p.note + "\n" + p.plan, date: "8 dic" }];
+  const sessions = groupNotesBySession(notes);
+  return (
     <section>
-      <h2>Evoluciones</h2>
-      <p>Todavía no hay evoluciones confirmadas.</p>
-      <button className="primary" onClick={() => open("note")}>
-        Escribir primera nota
-      </button>
+      <h2>Evolución</h2>
+      <p>Notas organizadas por sesión, de la más reciente a la más antigua.</p>
+      {sessions.length ? (
+        <div className="evolutionSessions">
+          {sessions.map((session, index) => (
+            <SessionGroup
+              key={session.key}
+              session={session}
+              patient={p}
+              calendarRows={calendar.rows}
+              expanded={index === 0}
+            />
+          ))}
+        </div>
+      ) : (
+        <>
+          <p>Todavía no hay evoluciones confirmadas.</p>
+          <button className="primary" onClick={() => open("note")}>
+            Escribir primera nota
+          </button>
+        </>
+      )}
     </section>
   );
 }
+
+function groupNotesBySession(notes) {
+  const groups = new Map();
+  notes.forEach((note, index) => {
+    const key = note.sessionDay
+      ? `session:${note.sessionDay}`
+      : `note:${note.at || note.num || index}`;
+    const group = groups.get(key) ?? {
+      key,
+      sessionDay: note.sessionDay || null,
+      notes: [],
+    };
+    group.notes.push({ note, index });
+    groups.set(key, group);
+  });
+  return [...groups.values()];
+}
+
+function SessionGroup({ session, patient, calendarRows, expanded }) {
+  const matchingSessions = session.sessionDay
+    ? calendarRows.filter(
+        (row) =>
+          row.id === patient.id && ymd(row.start) === session.sessionDay,
+      )
+    : [];
+  const appointment = matchingSessions.length === 1 ? matchingSessions[0] : null;
+  const latestNote = session.notes[0]?.note;
+  return (
+    <details className="evolutionSession" open={expanded}>
+      <summary>
+        <div className="evolutionSessionHeading">
+          <strong>
+            {session.sessionDay
+              ? `Sesión ${shortDay(session.sessionDay)}`
+              : "Sin fecha de sesión"}
+          </strong>
+          <small>
+            {session.notes.length}{" "}
+            {session.notes.length === 1 ? "nota" : "notas"}
+            {!session.sessionDay && latestNote?.date && (
+              <> · Cargada {latestNote.date}</>
+            )}
+          </small>
+        </div>
+        {appointment?.attendance === "attended" && (
+          <span className="attendanceStatus attended">Asistió</span>
+        )}
+        {appointment?.attendance === "no_show" && (
+          <span className="attendanceStatus no_show">No asistió</span>
+        )}
+        {appointment && !appointment.attendance && (
+          <span className="attendanceStatus unrecorded">Sin registrar</span>
+        )}
+      </summary>
+      <div className="evolutionSessionNotes">
+        {session.notes.map(({ note, index }) => (
+          <Entry
+            key={note.at || note.num || index}
+            n={note}
+            p={patient}
+          />
+        ))}
+      </div>
+    </details>
+  );
+}
+
 function Entry({ n, p }) {
-  const { demo, api, update } = usePanel();
+  const { api, update } = usePanel();
   const [editing, edit] = useState(false),
     [busy, lock] = useState(false),
     [error, warn] = useState("");
@@ -38,15 +122,39 @@ function Entry({ n, p }) {
       return warn("Modificá el texto e indicá el motivo.");
     lock(true);
     try {
+      let noteNum = n.num;
+      if (!noteNum) {
+        const created = await api.profile("note", p.id, {
+          body: n.body,
+          path: null,
+          sessionDay: n.sessionDay ?? null,
+        });
+        if (!created?.num) throw new Error("No se pudo crear el registro");
+        noteNum = created.num;
+        update(p.id, (c) => ({
+          fresh: true,
+          notes: [
+            {
+              ...n,
+              num: noteNum,
+              at: created.at,
+              date: stamp(created.at),
+              original: n.body,
+              corrections: [],
+            },
+            ...c.notes,
+          ],
+        }));
+      }
       const result = await api.profile("correct", p.id, {
-        note: n.num,
+        note: noteNum,
         version: revisions.length,
         body,
         reason,
       });
       update(p.id, (c) => ({
         notes: c.notes.map((item) =>
-          item.num !== n.num
+          item.num !== noteNum
             ? item
             : {
                 ...item,
@@ -83,19 +191,31 @@ function Entry({ n, p }) {
     }
   }
   return (
-    <section>
-      <div className="row">
-        <h3>
-          {n.sessionDay && "Sesión " + shortDay(n.sessionDay) + " · Carga "}
-          {n.date} · {p.name} · {p.id}
-        </h3>
-        <ActionButton className="link" onClick={copy}>
-          Copiar para HCE
-        </ActionButton>
+    <article className="evolutionEntry">
+      <div className="evolutionNoteHeader">
+        <div>
+          <small>Cargado {n.date || "sin fecha"}</small>
+        </div>
+        <div className="evolutionNoteActions">
+          <ActionButton className="link" onClick={copy}>
+            Copiar para HCE
+          </ActionButton>
+          {!editing && (
+            <button
+              type="button"
+              className="link"
+              onClick={() => edit(true)}
+            >
+              Corregir evolución
+            </button>
+          )}
+        </div>
       </div>
-      <p className="entry" ref={ref}>
-        {n.body}
-      </p>
+      {!editing && (
+        <p className="entry" ref={ref}>
+          {n.body}
+        </p>
+      )}
       {!!revisions.length && (
         <details>
           <summary>
@@ -114,43 +234,73 @@ function Entry({ n, p }) {
           ))}
         </details>
       )}
-      {!demo &&
-        n.num &&
-        (editing ? (
-          <form onSubmit={correct} {...validationFeedback(warn)}>
-            <label>
-              Texto corregido
-              <textarea
-                required
-                maxLength={30000}
-                name="body"
-                defaultValue={n.body}
-                disabled={busy}
-              />
-            </label>
-            <label>
-              Motivo de la corrección
-              <input required maxLength={500} name="reason" disabled={busy} />
-            </label>
-            <p role="alert">
-              {error ||
-                "Se conservarán el original y todas las versiones anteriores."}
-            </p>
-            <div className="row">
-              <button className="primary" aria-busy={busy} disabled={busy}>
-                Guardar corrección
-              </button>
-              <button type="button" disabled={busy} onClick={() => edit(false)}>
-                Cancelar
-              </button>
+      {editing ? (
+        <form
+          className="evolutionCorrectionForm"
+          onSubmit={correct}
+          {...validationFeedback(warn)}
+        >
+          <div className="evolutionCorrectionHeading">
+            <div>
+              <h4>Corregir evolución</h4>
+              <p>El original y las correcciones anteriores quedarán guardados.</p>
             </div>
-          </form>
-        ) : (
-          <button className="link" onClick={() => edit(true)}>
-            Corregir evolución
-          </button>
-        ))}
-    </section>
+            <button
+              type="button"
+              className="audioUpload"
+              disabled
+              aria-label="Subir audio; disponible próximamente"
+              title="Subir audio · Próximamente"
+            >
+              <svg
+                aria-hidden="true"
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M12 15V3m-4 4 4-4 4 4" />
+                <path d="M5 12v8h14v-8" />
+              </svg>
+              <span>Audio</span>
+            </button>
+          </div>
+          <label>
+            Texto corregido
+            <textarea
+              required
+              maxLength={30000}
+              name="body"
+              defaultValue={n.body}
+              disabled={busy}
+            />
+          </label>
+          <label>
+            Motivo de la corrección
+            <input
+              required
+              maxLength={500}
+              name="reason"
+              disabled={busy}
+              placeholder="Qué necesitás precisar o corregir"
+            />
+          </label>
+          {error && <p role="alert">{error}</p>}
+          <div className="evolutionCorrectionActions">
+            <button className="primary" aria-busy={busy} disabled={busy}>
+              Guardar corrección
+            </button>
+            <button type="button" disabled={busy} onClick={() => edit(false)}>
+              Cancelar
+            </button>
+          </div>
+        </form>
+      ) : null}
+    </article>
   );
 }
 export function Editor() {

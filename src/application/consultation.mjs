@@ -128,8 +128,14 @@ export function consultation(
     agenda: (body) => request("calendar", body),
     tracking: () => request("tracking"),
     saveProgram: (program) => request("programs", { action: "save", program }),
-    assignProgram: (id, programId, email) =>
-      request("programs", { action: "assign", id, programId, email }),
+    assignProgram: (id, programId, email, contactConsent) =>
+      request("programs", {
+        action: "assign",
+        id,
+        programId,
+        email,
+        contactConsent,
+      }),
     invite: (id) => request("invite", { id }),
     contact: (id) => request("contact", { id }),
     plan: (body) => request("plan", body),

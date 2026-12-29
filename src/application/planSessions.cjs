@@ -11,6 +11,7 @@ module.exports = function planSessions(repository, newId, now = Date.now) {
     count,
     revision,
     undo,
+    attendance,
   }) {
     const reject = (error, conflict) => ({ error, conflict });
     const { version, removed, find, following, active } = repository;
@@ -20,7 +21,17 @@ module.exports = function planSessions(repository, newId, now = Date.now) {
       );
     let rows = [],
       cancelKey = null;
-    if (action === "restore") {
+    if (action === "attendance") {
+      if (
+        !["attended", "no_show", null].includes(attendance) ||
+        !Number.isInteger(num)
+      )
+        return reject("Estado de asistencia inválido.");
+      const row = find(id, num);
+      if (!row || row.start + row.minutes * 60000 > now())
+        return reject("Solo se puede registrar una sesión ya finalizada.");
+      rows = [{ ...row, attendance }];
+    } else if (action === "restore") {
       if (typeof undo !== "string") return reject("Cancelación inválida.");
       rows = removed(undo, id);
       if (!rows.length) return reject("No se encontró la cancelación.");
@@ -67,7 +78,7 @@ module.exports = function planSessions(repository, newId, now = Date.now) {
         }));
       }
     }
-    if (!cancelKey) {
+    if (!cancelKey && action !== "attendance") {
       const skip = new Set(rows.map((r) => r.num));
       const other = active().filter((r) => !skip.has(r.num));
       for (const row of rows) {

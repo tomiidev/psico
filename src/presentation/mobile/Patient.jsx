@@ -26,7 +26,13 @@ export function Questionnaire({ request, token }) {
       if (submit && !result.used) toast.success("Respuestas recibidas");
       if (result.program) setProgram(result.program);
       set(
-        result.used ? "used" : submit ? "done" : result.program ? "program" : 0,
+        result.used
+          ? "used"
+          : submit
+            ? "done"
+            : result.program
+              ? "program"
+              : "intro",
       );
     } catch (e) {
       if (e.status === 410) set("expired");
@@ -78,7 +84,7 @@ export function Questionnaire({ request, token }) {
           </svg>
           Pulso
         </b>
-        <small>Demo · Usá datos ficticios</small>
+        <small>Formulario de seguimiento</small>
       </header>
       <main id="screen" ref={screen} tabIndex={-1} aria-live="polite">
         {step === "loading" && (
@@ -92,7 +98,27 @@ export function Questionnaire({ request, token }) {
             </button>
           </>
         )}
-        {typeof step === "number" ? (
+        {step === "intro" ? (
+          <>
+            <h1>Antes de comenzar</h1>
+            <p>
+              Este formulario es opcional. Si lo enviás, tus respuestas se
+              compartirán con el profesional que te dio este enlace para
+              conversar sobre ellas. No se revisan en tiempo real y este
+              formulario no es un canal de urgencias.
+            </p>
+            <p>
+              Podés cerrar la página antes de enviar. Si necesitás ayuda
+              inmediata, contactá a emergencias o a alguien de confianza.
+            </p>
+            <button className="submit" onClick={() => set(0)}>
+              Comenzar
+            </button>
+            <button className="back" onClick={() => set("declined")}>
+              No quiero responder
+            </button>
+          </>
+        ) : typeof step === "number" ? (
           <>
             <div className="line">
               <small>Pregunta {step + 1} de 9</small>
@@ -227,8 +253,18 @@ export function Questionnaire({ request, token }) {
               <>
                 <h1>✓ Respuestas recibidas</h1>
                 <p>
-                  El registro llegó al panel de prueba. Podés cerrar esta
-                  ventana.
+                  El profesional que te compartió el enlace podrá revisar tus
+                  respuestas. Podés cerrar esta ventana; este envío no solicita
+                  una respuesta inmediata.
+                </p>
+              </>
+            )}
+            {step === "declined" && (
+              <>
+                <h1>No se envió ninguna respuesta</h1>
+                <p>
+                  Podés cerrar esta ventana. Si querés conversar sobre el
+                  formulario, contactá al profesional que te lo compartió.
                 </p>
               </>
             )}
@@ -237,7 +273,7 @@ export function Questionnaire({ request, token }) {
         )}
       </main>
       <footer>
-        PHQ-9 adaptado para demostración · Sin diagnóstico ni atención en tiempo
+        Formulario de seguimiento · No ofrece diagnóstico ni atención en tiempo
         real. Si estás en peligro, buscá ayuda en una emergencia ahora. No
         esperes una respuesta del formulario.
       </footer>
@@ -285,10 +321,12 @@ function ProgramQuestionnaire({ request, token, program, initial }) {
             <small>Programa personalizado</small>
             <h1>{program.name}</h1>
             {program.description && <p>{program.description}</p>}
-            <small>
-              Tus respuestas no se revisan en tiempo real. Este formulario no es
-              un canal de urgencias.
-            </small>
+            <p>
+              Si enviás tus respuestas, las recibirá el profesional que te
+              compartió este programa para conversar sobre ellas. No se revisan
+              en tiempo real y el formulario no es un canal de urgencias. Podés
+              cerrar esta página antes de enviar.
+            </p>
             <h2>Actividades</h2>
             <ol>
               {program.activities.map((a, i) => (
@@ -298,6 +336,17 @@ function ProgramQuestionnaire({ request, token, program, initial }) {
             <button className="submit" onClick={() => setStep("questions")}>
               Comenzar seguimiento
             </button>
+            <button className="back" onClick={() => setStep("declined")}>
+              No quiero responder
+            </button>
+          </>
+        ) : step === "declined" ? (
+          <>
+            <h1>No se envió ninguna respuesta</h1>
+            <p>
+              Podés cerrar esta ventana. Si querés conversar sobre el programa,
+              contactá al profesional que te lo compartió.
+            </p>
           </>
         ) : (
           <>

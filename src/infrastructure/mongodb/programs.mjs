@@ -51,8 +51,10 @@ export async function saveProgram(db, data) {
   return result;
 }
 
-export async function assignProgram(db, { id, programId, email }) {
+export async function assignProgram(db, { id, programId, email, contactConsent }) {
   requireWorkspace(db);
+  const programLive = live();
+  if (programLive && contactConsent !== true) return false;
   const libraryItem = await db.programLibrary().findOne({ _id: programId });
   const customItem = libraryItem ? null : await db.collection("web_programs").findOne({ _id: "template:" + programId, type: "template" });
   const selected = libraryItem ? { ...libraryItem.payload, id: libraryItem._id } : customItem ? { ...customItem.payload, id: programId } : null;
@@ -60,7 +62,7 @@ export async function assignProgram(db, { id, programId, email }) {
   const recipient = typeof email === "string" ? email.trim() : patient?.email;
   if (!selected || !patient || typeof recipient !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) return false;
   const nonce = randomUUID();
-  const row = { id, kind: "Programa", nonce, created: Date.now(), expires: Date.now() + 3 * day, state: "Pendiente" };
+  const row = { id, kind: "Programa", nonce, created: Date.now(), expires: Date.now() + 3 * day, state: "Pendiente", ...(programLive && { contactConsentAt: Date.now() }) };
   const key = token(row);
   row._id = hashToken(key);
   const assignment = { id, programId, payload: selected, at: row.created, state: "Pendiente" };
@@ -71,7 +73,7 @@ export async function assignProgram(db, { id, programId, email }) {
   });
   let result = { state: "Pendiente" };
   if (process.env.PULSO_SEND === "yes") {
-    result = live() ? await sendRegistration({ recipient, again: false, program: true, url: origin() + "/encuesta#" + key, expires: row.expires, key }, fetch, process.env) : { state: "Error de envío", reason: "Falta configurar PULSO_SEND, Resend y el origen HTTPS." };
+    result = programLive ? await sendRegistration({ recipient, again: false, program: true, url: origin() + "/encuesta#" + key, expires: row.expires, key }, fetch, process.env) : { state: "Error de envío", reason: "Falta configurar PULSO_SEND, Resend y el origen HTTPS." };
     await db.collection("web_invites").updateOne({ _id: row._id }, { $set: { state: result.state } });
     await db.collection("web_programs").updateOne({ _id: "assignment:" + key }, { $set: { "payload.state": result.state } });
   }

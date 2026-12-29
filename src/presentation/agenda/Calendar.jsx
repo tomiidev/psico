@@ -17,10 +17,31 @@ import {
   bookingError,
 } from "../../application/booking.mjs";
 function Visit({ row, personal = false }) {
-  const { clientFor, periodLabel, go, open } = usePanel(),
+  const { clientFor, periodLabel, go, open, api, calendar, acceptCalendar } =
+      usePanel(),
     c = clientFor(row),
     end = row.start + row.minutes * MIN,
     ended = end <= Date.now();
+  async function mark(attendance) {
+    try {
+      const result = await api.agenda({
+        id: row.id,
+        action: "attendance",
+        num: row.num,
+        attendance,
+        revision: calendar.version,
+      });
+      acceptCalendar(result);
+      if (result.error) return toast.error(result.error);
+      toast.success(
+        attendance === "attended"
+          ? "Asistencia registrada"
+          : "No asistencia registrada",
+      );
+    } catch {
+      toast.error("No se pudo guardar la asistencia.");
+    }
+  }
   return (
     <div className={"visit " + (ended ? "elapsed" : "")}>
       <div className="timebox">
@@ -41,6 +62,17 @@ function Visit({ row, personal = false }) {
           {row.minutes} min · {periodLabel(row.period)}
           {ended && " · Pasada"}
         </small>
+        {row.attendance === "attended" && (
+          <span className="attendanceStatus attended">Asistió</span>
+        )}
+        {row.attendance === "no_show" && (
+          <span className="attendanceStatus no_show">No asistió</span>
+        )}
+        {ended && !personal && !row.attendance && (
+          <span className="attendanceStatus unrecorded">
+            Asistencia sin registrar
+          </span>
+        )}
       </div>
       <div className="tools">
         {!personal && c.name && !c.archived && (
@@ -56,6 +88,28 @@ function Visit({ row, personal = false }) {
               onClick={() => open("booking", { row, cancel: true })}
             >
               Cancelar
+            </button>
+          </>
+        )}
+        {ended && !personal && !c.archived && (
+          <>
+            <button
+              className={row.attendance === "attended" ? "primary" : ""}
+              aria-pressed={row.attendance === "attended"}
+              onClick={() =>
+                mark(row.attendance === "attended" ? null : "attended")
+              }
+            >
+              Asistió
+            </button>
+            <button
+              className="attendanceNoShow"
+              aria-pressed={row.attendance === "no_show"}
+              onClick={() =>
+                mark(row.attendance === "no_show" ? null : "no_show")
+              }
+            >
+              No asistió
             </button>
           </>
         )}
@@ -104,10 +158,10 @@ export function Calendar() {
   const monthCells = Array.from(
     { length: Math.ceil((monthOffset + monthDays) / 7) * 7 },
     (_, i) => {
-    const dayNumber = i - monthOffset + 1;
-    if (dayNumber < 1 || dayNumber > monthDays) return null;
-    const day = monthStart + (dayNumber - 1) * DAY;
-    return { day, number: dayNumber, visits: onDay(day) };
+      const dayNumber = i - monthOffset + 1;
+      if (dayNumber < 1 || dayNumber > monthDays) return null;
+      const day = monthStart + (dayNumber - 1) * DAY;
+      return { day, number: dayNumber, visits: onDay(day) };
     },
   );
   const year = new Date(d).getUTCFullYear();
@@ -228,33 +282,33 @@ export function Calendar() {
         </div>
         {view === "week" && (
           <div className="week">
-          {week.map(({ name, date, visits }) => (
-            <button
-              key={date}
-              onClick={() => setDay(date)}
-              aria-label={
-                dayName(date, true) + ", " + sessionCount(visits.length)
-              }
-              aria-pressed={date === d}
-              aria-current={date === current ? "date" : undefined}
-            >
-              <small>{date === current ? "Hoy" : name}</small>
-              <b>{new Date(date).getUTCDate()}</b>
-              <span className="agendaBar" aria-hidden="true">
-                <span style={{ width: (100 * visits.length) / peak + "%" }} />
-              </span>
-              <small>
-                {visits.length ? (
-                  <>
-                    {visits.length}
-                    <span> {visits.length === 1 ? "cita" : "citas"}</span>
-                  </>
-                ) : (
-                  "Libre"
-                )}
-              </small>
-            </button>
-          ))}
+            {week.map(({ name, date, visits }) => (
+              <button
+                key={date}
+                onClick={() => setDay(date)}
+                aria-label={
+                  dayName(date, true) + ", " + sessionCount(visits.length)
+                }
+                aria-pressed={date === d}
+                aria-current={date === current ? "date" : undefined}
+              >
+                <small>{date === current ? "Hoy" : name}</small>
+                <b>{new Date(date).getUTCDate()}</b>
+                <span className="agendaBar" aria-hidden="true">
+                  <span style={{ width: (100 * visits.length) / peak + "%" }} />
+                </span>
+                <small>
+                  {visits.length ? (
+                    <>
+                      {visits.length}
+                      <span> {visits.length === 1 ? "cita" : "citas"}</span>
+                    </>
+                  ) : (
+                    "Libre"
+                  )}
+                </small>
+              </button>
+            ))}
           </div>
         )}
         {view === "month" && (
@@ -263,7 +317,11 @@ export function Calendar() {
             role="grid"
             aria-label={`Calendario de ${periodTitle}`}
           >
-          {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((name) => <b className="monthWeekday" key={name}>{name}</b>)}
+            {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((name) => (
+              <b className="monthWeekday" key={name}>
+                {name}
+              </b>
+            ))}
             {monthCells.map((cell, i) =>
               cell ? (
                 <button
@@ -299,8 +357,9 @@ export function Calendar() {
                 `${year}-${String(month + 1).padStart(2, "0")}-01`,
               );
               const days = new Date(year, month + 1, 0).getDate();
-              const monthCount = Array.from({ length: days }, (_, i) =>
-                onDay(start + i * DAY).length,
+              const monthCount = Array.from(
+                { length: days },
+                (_, i) => onDay(start + i * DAY).length,
               ).reduce((a, b) => a + b, 0);
               return (
                 <button
@@ -321,28 +380,28 @@ export function Calendar() {
       </section>
       {(view === "day" || view === "week" || view === "month") && (
         <section className="agendaDay" aria-label="Sesiones del día">
-        <div className="agendaHeading" aria-live="polite">
-          <h2>{dayName(d, true)}</h2>
-          <div className="agendaTotals">
-            <b>{sessionCount(rows.length)}</b>
-            {minutes > 0 && (
-              <span>
-                {minutes >= 60 && Math.floor(minutes / 60) + " h "}
-                {minutes % 60 !== 0 && (minutes % 60) + " min"}
-              </span>
-            )}
+          <div className="agendaHeading" aria-live="polite">
+            <h2>{dayName(d, true)}</h2>
+            <div className="agendaTotals">
+              <b>{sessionCount(rows.length)}</b>
+              {minutes > 0 && (
+                <span>
+                  {minutes >= 60 && Math.floor(minutes / 60) + " h "}
+                  {minutes % 60 !== 0 && (minutes % 60) + " min"}
+                </span>
+              )}
+            </div>
           </div>
-        </div>
-        {rows.length ? (
-          rows.map((r) => <Visit row={r} key={r.num} />)
-        ) : (
-          <div className="agendaEmpty">
-            <p>No hay consultas agendadas para este día.</p>
-            <button className="link" onClick={book}>
-              Agendar para este día
-            </button>
-          </div>
-        )}
+          {rows.length ? (
+            rows.map((r) => <Visit row={r} key={r.num} />)
+          ) : (
+            <div className="agendaEmpty">
+              <p>No hay consultas agendadas para este día.</p>
+              <button className="link" onClick={book}>
+                Agendar para este día
+              </button>
+            </div>
+          )}
         </section>
       )}
     </div>
@@ -353,7 +412,12 @@ function calendarYearCount(onDay, year) {
   let total = 0;
   for (let month = 0; month < 12; month++) {
     const days = new Date(year, month + 1, 0).getDate();
-    for (let day = 1; day <= days; day++) total += onDay(midnight(`${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`)).length;
+    for (let day = 1; day <= days; day++)
+      total += onDay(
+        midnight(
+          `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`,
+        ),
+      ).length;
   }
   return total;
 }

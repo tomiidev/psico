@@ -28,6 +28,11 @@ function applyChange(a, data, newId, now = Date.now) {
   const result = plan(data);
   if (result.error) return { ...current(a), ...result };
   for (const row of result.rows) {
+    if (data.action === "attendance") {
+      const current = rows.find((r) => r.id === row.id && r.num === row.num);
+      if (current) current.attendance = row.attendance;
+      continue;
+    }
     if (!row.num) rows.push({ ...row, num: a.next++ });
     else
       Object.assign(

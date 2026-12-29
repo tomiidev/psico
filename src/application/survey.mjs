@@ -33,7 +33,7 @@ export async function savePlan(data, real, ports, now = Date.now) {
     (real && data.active && data.confirmLive !== true)
   )
     return;
-  const { id, email, active, remind, due, period } = data;
+  const { id, email, active, remind, contactConsent, due, period } = data;
   const saved = await ports.transaction(async (repo) => {
     const patient = await repo.activeChart(id);
     if (!patient) return;
@@ -47,6 +47,7 @@ export async function savePlan(data, real, ports, now = Date.now) {
       active: +active,
       remind: +remind,
       live: +real,
+      contactConsent: +!!contactConsent,
     });
     return { ok: true };
   });

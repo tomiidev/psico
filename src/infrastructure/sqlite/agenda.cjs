@@ -6,6 +6,13 @@ module.exports = function agenda(db, run, get, seedDemo) {
  series TEXT,seq INTEGER,period INTEGER,removed TEXT);
  CREATE INDEX IF NOT EXISTS byStart ON sessions(start);
  CREATE TABLE IF NOT EXISTS calendar_version(version INTEGER NOT NULL)`);
+  if (
+    !db
+      .prepare("PRAGMA table_info(sessions)")
+      .all()
+      .some((c) => c.name === "attendance")
+  )
+    db.exec("ALTER TABLE sessions ADD COLUMN attendance TEXT");
   if (!get("SELECT version FROM calendar_version")) {
     db.exec("BEGIN IMMEDIATE");
     try {
@@ -62,11 +69,12 @@ module.exports = function agenda(db, run, get, seedDemo) {
         const { num, start, minutes, series, seq, period } = row;
         if (num)
           run(
-            "UPDATE sessions SET start=?,minutes=?,series=?,period=?,removed=NULL WHERE num=?",
+            "UPDATE sessions SET start=?,minutes=?,series=?,period=?,removed=NULL,attendance=? WHERE num=?",
             start,
             minutes,
             series,
             period,
+            row.attendance ?? null,
             num,
           );
         else

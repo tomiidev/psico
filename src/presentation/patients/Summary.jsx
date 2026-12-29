@@ -1,17 +1,18 @@
 import { ActionButton } from "../ActionButton";
 import { Fragment, useRef, useEffect, useState } from "react";
 import { trajectory, change, pending, fmt } from "../../domain/clinical.mjs";
-import { ymd } from "../../domain/calendar.mjs";
+import { ymd, MIN } from "../../domain/calendar.mjs";
 import { usePanel } from "../panel/context";
 import { Widget } from "../tracking/Tracking";
 export function Summary() {
-  const { p, review, weeks, setWeeks, dates, demo } = usePanel(),
+  const { p, review, weeks, setWeeks, dates, demo, calendar } = usePanel(),
     series = trajectory(p, weeks, demo ? dates : []),
     { data, simulated, start, end } = series,
     latest = data.at(-1),
     lastRoutine = data.findLast((d) => d.regularity != null);
   return (
     <>
+      <AttendanceSummary patientId={p.id} rows={calendar.rows} />
       {pending(p) && (
         <div className="notice row">
           <div>
@@ -138,6 +139,78 @@ export function Summary() {
     </>
   );
 }
+
+function AttendanceSummary({ patientId, rows }) {
+  const pastSessions = rows.filter(
+    (row) =>
+      row.id === patientId && row.start + row.minutes * MIN <= Date.now(),
+  );
+  const attended = pastSessions.filter(
+    (row) => row.attendance === "attended",
+  ).length;
+  const noShow = pastSessions.filter(
+    (row) => row.attendance === "no_show",
+  ).length;
+  const unrecorded = pastSessions.length - attended - noShow;
+  const recorded = attended + noShow;
+  const rate = recorded ? Math.round((attended / recorded) * 100) : null;
+
+  return (
+    <section className="attendanceSummary" aria-labelledby="attendance-title">
+      <div className="attendanceSummaryHeading">
+        <div>
+          <h2 id="attendance-title">Asistencia</h2>
+          <p>
+            {pastSessions.length}{" "}
+            {pastSessions.length === 1 ? "sesión pasada" : "sesiones pasadas"}
+          </p>
+        </div>
+        {rate != null && (
+          <div className="attendanceRate">
+            <strong>{rate}%</strong>
+            <small>de las registradas</small>
+          </div>
+        )}
+      </div>
+      {pastSessions.length ? (
+        <>
+          <div className="attendanceStats">
+            <AttendanceStat label="Asistió" value={attended} tone="attended" />
+            <AttendanceStat label="No asistió" value={noShow} tone="noShow" />
+            <AttendanceStat
+              label="Sin registrar"
+              value={unrecorded}
+              tone="unrecorded"
+            />
+          </div>
+          {rate != null && (
+            <div
+              className="attendanceRateTrack"
+              role="img"
+              aria-label={`${rate}% de asistencia entre ${recorded} sesiones con registro`}
+            >
+              <span style={{ width: `${rate}%` }} />
+            </div>
+          )}
+        </>
+      ) : (
+        <p className="attendanceSummaryEmpty">
+          Todavía no hay sesiones pasadas en la agenda.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function AttendanceStat({ label, value, tone }) {
+  return (
+    <div className={`attendanceStat ${tone}`}>
+      <strong>{value}</strong>
+      <span>{label}</span>
+    </div>
+  );
+}
+
 function dateLabel(at) {
   return ymd(at).split("-").reverse().join("/");
 }

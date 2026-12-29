@@ -1,9 +1,9 @@
 import identity from "../../domain/identity.cjs";
 import { toast } from "../Notifications";
-import { useState, Fragment } from "react";
+import { useState, useEffect, Fragment } from "react";
 import { usePanel, Title, Portrait } from "../panel/context";
 import { newPatient } from "../../application/consultation.mjs";
-import { stamp } from "../../domain/calendar.mjs";
+import { stamp, ymd, hm } from "../../domain/calendar.mjs";
 import { History } from "./Notes";
 import { Summary } from "./Summary";
 import { PatientAgenda } from "../agenda/Calendar";
@@ -38,11 +38,12 @@ export function Sheet() {
         {[
           "Resumen",
           "Historia clínica",
-          "Evoluciones",
+          "Evolución",
           "Seguimiento",
           "Mapa de relaciones",
           "Documentos",
           "Datos personales",
+          "Proceso terapéutico",
           ...(demo ? ["Programas"] : []),
         ].map((label, i) =>
           !followup && i === 3 ? null : (
@@ -75,11 +76,282 @@ export function Sheet() {
         <Relations />,
         <Documents />,
         <PatientForm type="personal" />,
+        <Therapy />,
         ...(demo ? [<PatientPrograms patient={p} />] : []),
       ].map((element, i) =>
         tab === i ? <Fragment key={i}>{element}</Fragment> : null,
       )}
     </>
+  );
+}
+
+function Therapy() {
+  const { p, api, update, calendar } = usePanel();
+  const [objective, setObjective] = useState("");
+  const [carry, setCarry] = useState("");
+  const [agreements, setAgreements] = useState("");
+  const [perspective, setPerspective] = useState("");
+  const [sessionDay, setSessionDay] = useState(ymd(Date.now()));
+  const [appointmentNum, setAppointmentNum] = useState("");
+  const [busy, setBusy] = useState(false);
+  const therapy = p.therapy ?? { objectives: [], sessions: [] };
+  const objectives = therapy.objectives ?? [];
+  const sessions = therapy.sessions ?? [];
+  const appointments = calendar.rows.filter(
+    (row) => row.id === p.id && ymd(row.start) === sessionDay,
+  );
+  useEffect(() => {
+    setAppointmentNum((current) =>
+      appointments.some((row) => String(row.num) === current)
+        ? current
+        : appointments.length === 1
+          ? String(appointments[0].num)
+          : "",
+    );
+  }, [p.id, sessionDay, calendar.version]);
+  async function save(next) {
+    setBusy(true);
+    try {
+      const result = await api.profile("therapy", p.id, { value: next });
+      update(p.id, { therapy: result.therapy });
+      toast.success("Proceso actualizado");
+      return true;
+    } catch (error) {
+      toast.error(
+        error.status === 422
+          ? "El servidor rechazó el guardado. Reiniciá la demo y probá de nuevo."
+          : "No se pudo guardar. El texto quedó disponible para reintentar.",
+      );
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+  function changeObjective(id, status) {
+    save({
+      objectives: objectives.map((item) =>
+        item.id === id ? { ...item, status } : item,
+      ),
+      sessions,
+    });
+  }
+  async function addObjective(event) {
+    event.preventDefault();
+    const text = objective.trim();
+    if (!text) return;
+    const saved = await save({
+      objectives: [
+        ...objectives,
+        { id: crypto.randomUUID(), text, status: "active" },
+      ],
+      sessions,
+    });
+    if (saved) setObjective("");
+  }
+  async function closeSession(event) {
+    event.preventDefault();
+    const linked = appointments.find((row) => String(row.num) === appointmentNum);
+    const entry = {
+      at: Date.now(),
+      sessionDay,
+      appointmentNum: linked?.num ?? null,
+      attendance: linked?.attendance ?? "unrecorded",
+      carry: carry.trim(),
+      agreements: agreements.trim(),
+      perspective: perspective.trim(),
+    };
+    const saved = await save({ objectives, sessions: [...sessions, entry] });
+    if (!saved) return;
+    setCarry("");
+    setAgreements("");
+    setPerspective("");
+    event.currentTarget.reset();
+  }
+  return (
+    <div className="therapyPage">
+      <section className="therapyIntro">
+        <span className="therapyEyebrow">PLAN DE TRABAJO</span>
+        <h2>Proceso terapéutico</h2>
+        <p>
+          Objetivos acordados y próximos pasos. Las notas clínicas de cada
+          encuentro se registran en Evolución.
+        </p>
+      </section>
+      <div className="grid therapyGrid">
+        <section className="therapyCard">
+          <div className="therapySectionHead">
+            <div>
+              <span className="therapyStep">01 · OBJETIVOS</span>
+              <h2>Objetivos acordados</h2>
+              <p>En palabras del paciente; pueden revisarse con el tiempo.</p>
+            </div>
+          </div>
+          {objectives.length ? (
+            <div className="therapyList">
+              {objectives.map((item) => (
+                <article key={item.id} className="therapyObjective">
+                  <p>{item.text}</p>
+                  <label>
+                    Estado
+                    <select
+                      disabled={busy}
+                      value={item.status}
+                      onChange={(e) => changeObjective(item.id, e.target.value)}
+                    >
+                      <option value="active">En curso</option>
+                      <option value="paused">En pausa</option>
+                      <option value="done">Cumplido</option>
+                    </select>
+                  </label>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p className="therapyEmpty">
+              Todavía no hay objetivos. Agregá uno para dejar claro qué están
+              trabajando.
+            </p>
+          )}
+          <form className="therapyForm" onSubmit={addObjective}>
+            <label>
+              Nuevo objetivo
+              <textarea
+                placeholder="Ej.: Reconocer situaciones en las que me cuesta poner límites"
+                maxLength={500}
+                value={objective}
+                onChange={(e) => setObjective(e.target.value)}
+              />
+            </label>
+            <button className="primary" disabled={busy || !objective.trim()}>
+              Agregar objetivo
+            </button>
+          </form>
+        </section>
+        <section className="therapyCard">
+          <div className="therapySectionHead">
+            <div>
+              <span className="therapyStep">02 · CONTINUIDAD</span>
+              <h2>Cierre de sesión</h2>
+              <p>Dejá a mano qué retomar y los acuerdos para la próxima.</p>
+            </div>
+          </div>
+          <form
+            className="therapyForm therapySessionForm"
+            onSubmit={closeSession}
+          >
+            <label className="therapyDate">
+              Fecha de sesión
+              <input
+                name="sessionDay"
+                type="date"
+                required
+                value={sessionDay}
+                onChange={(event) => setSessionDay(event.target.value)}
+              />
+            </label>
+            <label>
+              Sesión de agenda
+              <select
+                value={appointmentNum}
+                onChange={(event) => setAppointmentNum(event.target.value)}
+              >
+                <option value="">Sin sesión vinculada</option>
+                {appointments.map((row) => (
+                  <option value={row.num} key={row.num}>
+                    {hm(row.start)} · {row.minutes} min
+                  </option>
+                ))}
+              </select>
+              <small>La asistencia registrada en Agenda se muestra en este cierre.</small>
+            </label>
+            <label>
+              Para retomar
+              <textarea
+                placeholder="¿Qué quiere traer el paciente al próximo encuentro?"
+                maxLength={3000}
+                value={carry}
+                onChange={(e) => setCarry(e.target.value)}
+              />
+            </label>
+            <label>
+              Acuerdos para el próximo encuentro
+              <textarea
+                placeholder="Anotá los pasos o acuerdos que definieron juntos"
+                maxLength={3000}
+                value={agreements}
+                onChange={(e) => setAgreements(e.target.value)}
+              />
+            </label>
+            <label>
+              Perspectiva del paciente
+              <textarea
+                placeholder="¿Cómo entiende el paciente el seguimiento? ¿Qué contexto quiere agregar?"
+                maxLength={3000}
+                value={perspective}
+                onChange={(e) => setPerspective(e.target.value)}
+              />
+            </label>
+            <button
+              className="primary"
+              disabled={
+                busy ||
+                (!carry.trim() && !agreements.trim() && !perspective.trim())
+              }
+            >
+              Guardar cierre
+            </button>
+          </form>
+          <div className="therapyHistory">
+            <h3>Encuentros anteriores</h3>
+            {sessions.length ? (
+              [...sessions].reverse().map((item, i) => (
+                <article className="therapySession" key={item.at + ":" + i}>
+                  <strong>{item.sessionDay}</strong>
+                  {(() => {
+                    const linked = calendar.rows.find(
+                      (row) => row.num === item.appointmentNum,
+                    );
+                    const attendance = linked
+                      ? linked.attendance || "unrecorded"
+                      : item.attendance;
+                    const label =
+                      attendance === "attended"
+                        ? "Asistió"
+                        : attendance === "no_show"
+                          ? "No asistió"
+                          : "Sin registrar";
+                    return (
+                      <span className={`attendanceStatus ${attendance || "unrecorded"}`}>
+                        Asistencia · {label}
+                      </span>
+                    );
+                  })()}
+                  {item.carry && (
+                    <p>
+                      <b>Para retomar:</b> {item.carry}
+                    </p>
+                  )}
+                  {item.agreements && (
+                    <p>
+                      <b>Acuerdos:</b> {item.agreements}
+                    </p>
+                  )}
+                  {item.perspective && (
+                    <p>
+                      <b>Perspectiva:</b> {item.perspective}
+                    </p>
+                  )}
+                </article>
+              ))
+            ) : (
+              <p className="therapyEmpty">
+                Los cierres guardados van a aparecer acá.
+              </p>
+            )}
+          </div>
+        </section>
+      </div>
+    </div>
   );
 }
 function Overview() {
@@ -94,7 +366,8 @@ function Overview() {
       ? "Motivo de consulta"
       : "Para retomar";
   const empty = p.fresh && !p.records?.length,
-    first = empty && !p.notes.length && !p.clinical;
+    first = empty && !p.notes.length && !p.clinical,
+    lastSession = p.therapy?.sessions?.at(-1);
   return (
     <>
       <PatientAgenda />
@@ -144,6 +417,32 @@ function Overview() {
           </button>
         </section>
       </div>
+      {lastSession &&
+        (lastSession.carry ||
+          lastSession.agreements ||
+          lastSession.perspective) && (
+          <section>
+            <h2>Para retomar en el próximo encuentro</h2>
+            {lastSession.carry && (
+              <p>
+                <b>Lo que el paciente quiere retomar:</b> {lastSession.carry}
+              </p>
+            )}
+            {lastSession.agreements && (
+              <p>
+                <b>Acuerdos:</b> {lastSession.agreements}
+              </p>
+            )}
+            {lastSession.perspective && (
+              <p>
+                <b>Perspectiva del paciente:</b> {lastSession.perspective}
+              </p>
+            )}
+            <button className="link" onClick={() => navigate(7)}>
+              Ver proceso terapéutico →
+            </button>
+          </section>
+        )}
       {followup &&
         (!empty ? (
           <Summary />
@@ -426,7 +725,7 @@ export function PatientForm({ type }) {
       <h2>{clinical ? "Historia clínica" : "Datos personales"}</h2>
       <p>
         {clinical
-          ? "Completá solo lo relevante. Lo que escribas en el último campo aparecerá en el resumen."
+          ? "Contexto y antecedentes relevantes para comprender la consulta. Completá solo lo pertinente; lo que escribas en el último campo aparecerá en el resumen."
           : !demo
             ? "Solo para identificar y contactar al paciente."
             : "Solo para identificar y contactar al paciente. Si cambiás el correo, se pausa su programación."}

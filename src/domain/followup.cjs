@@ -4,7 +4,7 @@ exports.validEmail = (email) =>
   /^[-a-z0-9._+]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email);
 
 exports.validPlan = (
-  { email, due, period, active, remind, confirmLive },
+  { email, due, period, active, remind, confirmLive, contactConsent },
   live,
 ) => {
   if (
@@ -15,6 +15,8 @@ exports.validPlan = (
     ![7, 14, 28].includes(period) ||
     typeof active !== "boolean" ||
     typeof remind !== "boolean" ||
+    (contactConsent !== undefined && typeof contactConsent !== "boolean") ||
+    (active && live && contactConsent !== true) ||
     (active && live && !confirmLive)
   )
     return false;

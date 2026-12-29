@@ -32,6 +32,22 @@ function createStore(
  CREATE TABLE IF NOT EXISTS program_responses(token TEXT PRIMARY KEY,at INTEGER,answers TEXT NOT NULL);
  UPDATE invites SET state='Verificar envío' WHERE state='Enviando';
  UPDATE invites SET reminder='Verificar envío' WHERE reminder='Enviando';`);
+  if (
+    !db
+      .prepare("PRAGMA table_info(invites)")
+      .all()
+      .some((c) => c.name === "contactConsentAt")
+  )
+    db.exec("ALTER TABLE invites ADD COLUMN contactConsentAt INTEGER");
+  if (
+    !db
+      .prepare("PRAGMA table_info(plans)")
+      .all()
+      .some((c) => c.name === "contactConsent")
+  )
+    db.exec(
+      "ALTER TABLE plans ADD COLUMN contactConsent INTEGER NOT NULL DEFAULT 0",
+    );
   const get = (sql, ...args) => db.prepare(sql).get(...args);
   const run = (sql, ...args) => db.prepare(sql).run(...args);
   const templateColumns = new Set(
@@ -76,7 +92,7 @@ function createStore(
       now,
     );
     run(
-      "INSERT INTO invites VALUES(?,?,?,?,?,?,?,NULL)",
+      "INSERT INTO invites(token,id,kind,created,expires,state,remindAt,reminder) VALUES(?,?,?,?,?,?,?,NULL)",
       key,
       id,
       kind,
@@ -133,8 +149,22 @@ function createStore(
       });
     return out;
   }
-  function plan({ id, email, due, period, remind, active, confirmLive }) {
-    if (!validPlan({ email, due, period, active, remind, confirmLive }, live))
+  function plan({
+    id,
+    email,
+    due,
+    period,
+    remind,
+    active,
+    confirmLive,
+    contactConsent,
+  }) {
+    if (
+      !validPlan(
+        { email, due, period, active, remind, confirmLive, contactConsent },
+        live,
+      )
+    )
       return false;
     if (contact(id) !== email || !active)
       run(
@@ -146,13 +176,14 @@ function createStore(
       .prepare("INSERT OR REPLACE INTO contacts VALUES(?,?)")
       .run(id, email);
     run(
-      "INSERT OR REPLACE INTO plans VALUES(?,?,?,?,?,?)",
+      "INSERT OR REPLACE INTO plans(id,due,period,remind,active,live,contactConsent) VALUES(?,?,?,?,?,?,?)",
       id,
       due,
       period,
       +remind,
       +active,
       +live,
+      +!!contactConsent,
     );
     if (!remind) run("UPDATE invites SET remindAt=NULL WHERE id=?", id);
     return true;
@@ -176,8 +207,10 @@ function createStore(
       ),
     duePlans: (now) =>
       db
-        .prepare("SELECT * FROM plans WHERE active=1 AND live=? AND due<=?")
-        .all(+live, now),
+        .prepare(
+          "SELECT * FROM plans WHERE active=1 AND live=? AND due<=? AND (?=0 OR contactConsent=1)",
+        )
+        .all(+live, now, +live),
     planById: (id) => get("SELECT * FROM plans WHERE id=?", id),
     reschedule: (due, id) => run("UPDATE plans SET due=? WHERE id=?", due, id),
     reminders: (now) =>
@@ -506,7 +539,13 @@ function createStore(
       );
     }
   }
-  async function assignProgram({ id, programId, email: recipient }) {
+  async function assignProgram({
+    id,
+    programId,
+    email: recipient,
+    contactConsent,
+  }) {
+    if (programLive && contactConsent !== true) return false;
     const patient = contacts
       .prepare("SELECT id FROM identity WHERE id=?")
       .get(id);
@@ -524,6 +563,12 @@ function createStore(
     )
       return false;
     const token = issue(id, "Programa", Date.now());
+    if (programLive)
+      run(
+        "UPDATE invites SET contactConsentAt=? WHERE token=?",
+        Date.now(),
+        token,
+      );
     run(
       "INSERT INTO program_assignments VALUES(?,?,?,?,?)",
       token,

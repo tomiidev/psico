@@ -207,7 +207,9 @@ export async function plan(db, data) {
 }
 export async function sendOnce(db, data) {
   requireWorkspace(db);
-  return sendSingle(data, live(), {
+  const real = live();
+  if (real && data.contactConsent !== true) return;
+  return sendSingle(data, real, {
     reserve: (id) => reserveInvitation(db, id, "once", "Correo único"),
     deliver: (row, email) => deliver(db, row, false, email),
   });
@@ -233,7 +235,13 @@ async function deliver(db, row, again = false, recipient) {
         db.collection("web_charts").findOne(
           {
             _id: row.id,
-            ...(recipient ? {} : { "plan.active": 1, "plan.live": 1 }),
+            ...(recipient || !live()
+              ? {}
+              : {
+                  "plan.active": 1,
+                  "plan.live": 1,
+                  "plan.contactConsent": 1,
+                }),
             archived: { $ne: true },
           },
           { projection: { email: 1 } },
@@ -267,6 +275,7 @@ async function dispatch(db, id) {
             "plan.active": 1,
             "plan.live": +real,
             "plan.due": { $lte: now },
+            ...(real ? { "plan.contactConsent": 1 } : {}),
           },
           opts,
         );
@@ -309,7 +318,12 @@ export async function tick(db) {
         db
           .collection("web_charts")
           .find(
-            { "plan.active": 1, "plan.live": +real, "plan.due": { $lte: now } },
+            {
+              "plan.active": 1,
+              "plan.live": +real,
+              "plan.due": { $lte: now },
+              ...(real ? { "plan.contactConsent": 1 } : {}),
+            },
             { projection: { _id: 1 } },
           )
           .sort({ "plan.due": 1 })

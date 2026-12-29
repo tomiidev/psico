@@ -26,6 +26,12 @@ module.exports = function localChart(repo, now = Date.now) {
       else repo.draft(id, kind, clean);
       return { id };
     }
+    if (action === "therapy") {
+      const clean = rules.cleanTherapy(data.value);
+      if (!clean) return;
+      repo.therapy(id, clean);
+      return { id, therapy: clean };
+    }
     const result = repo.apply(data);
     if (result && ["note", "clinical", "personal"].includes(action))
       repo.clear(id, action);

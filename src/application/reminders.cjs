@@ -15,6 +15,14 @@ module.exports = function remindersFor({
   async function deliver(key, again) {
     const item = lookup(key);
     const field = again ? "reminder" : "state";
+    const plan = planById(item.id);
+    if (
+      live &&
+      (!plan?.active || plan.contactConsent !== 1 || plan.live !== 1)
+    ) {
+      settle(field, key, "Cancelado");
+      return;
+    }
     try {
       await send(item, key, again, contact(item.id));
       settle(field, key, again ? "Enviado" : "Pendiente");

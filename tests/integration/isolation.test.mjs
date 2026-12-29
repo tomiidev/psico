@@ -425,7 +425,14 @@ test("Permisos clínicos en una réplica temporal", async (t) => {
           undefined,
         );
       assert.equal(
-        (await sendOnce(a, { id: ids[0], email, confirmLive: true })).state,
+        (
+          await sendOnce(a, {
+            id: ids[0],
+            email,
+            confirmLive: true,
+            contactConsent: true,
+          })
+        ).state,
         "Pendiente",
       );
       assert.deepEqual(calls, [[email]]);

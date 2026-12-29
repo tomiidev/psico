@@ -209,6 +209,7 @@ function handler(local, publicURL) {
               id,
               programId: data.programId,
               email: data.email,
+              contactConsent: data.contactConsent,
             })) || {},
           );
         return send(422, {});
