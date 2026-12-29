@@ -127,6 +127,9 @@ export function consultation(
     results: () => request("results"),
     agenda: (body) => request("calendar", body),
     tracking: () => request("tracking"),
+    saveProgram: (program) => request("programs", { action: "save", program }),
+    assignProgram: (id, programId, email) =>
+      request("programs", { action: "assign", id, programId, email }),
     invite: (id) => request("invite", { id }),
     contact: (id) => request("contact", { id }),
     plan: (body) => request("plan", body),

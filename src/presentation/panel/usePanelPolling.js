@@ -35,7 +35,13 @@ export function usePanelPolling({
       } catch {
         if (active) status("Sin conexión · Reintentando…");
       }
-      if (active && followup && (mode === "tracking" || tab === 3)) {
+      if (
+        active &&
+        followup &&
+        (mode === "tracking" ||
+          mode === "programs" ||
+          (mode === "sheet" && tab >= 3))
+      ) {
         try {
           const data = await api.tracking();
           if (active) {

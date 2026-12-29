@@ -1,4 +1,5 @@
 const mail = require("nodemailer");
+const { emailContent } = require("./templates.cjs");
 module.exports = function transportFor(base, env) {
   const live = Boolean(
     env.SMTP_HOST &&
@@ -26,20 +27,17 @@ module.exports = function transportFor(base, env) {
   const link = (key) => origin + "/patient.html#" + key;
 
   async function send(item, key, again, email) {
+    const content = emailContent({
+      url: link(key),
+      expires: item.expires,
+      again,
+    });
     await transport.sendMail({
       from: live ? env.SMTP_FROM : "demo@example.invalid",
       to: email,
-      subject: again
-        ? "Recordatorio de tu registro"
-        : "Tu registro está disponible",
-      text:
-        "Hola,\n\nPodés completar tu registro desde este enlace personal de un solo uso. No lo compartas.\n\n" +
-        link(key) +
-        "\n\nDisponible hasta " +
-        new Date(item.expires).toLocaleString("es-UY", {
-          timeZone: "America/Montevideo",
-        }) +
-        " (Uruguay). Si no esperabas este mensaje, ignoralo. No respondas con datos personales.",
+      subject: content.subject,
+      text: content.text,
+      html: content.html,
     });
   }
   return { send, link, live };

@@ -11,6 +11,7 @@ export function Questionnaire({ request, token }) {
     [editing, edit] = useState(false),
     [busy, lock] = useState(false),
     [error, fail] = useState(false),
+    [program, setProgram] = useState(null),
     screen = useRef(null);
   async function send(submit = false) {
     lock(true);
@@ -18,11 +19,15 @@ export function Questionnaire({ request, token }) {
     try {
       const result = await request(submit ? "submit" : "check", {
         token,
+        kind: "program",
         routine: submit ? routine : undefined,
         answers: submit ? answers : undefined,
       });
       if (submit && !result.used) toast.success("Respuestas recibidas");
-      set(result.used ? "used" : submit ? "done" : 0);
+      if (result.program) setProgram(result.program);
+      set(
+        result.used ? "used" : submit ? "done" : result.program ? "program" : 0,
+      );
     } catch (e) {
       if (e.status === 410) set("expired");
       else if (e.status === 409) set("used");
@@ -39,6 +44,15 @@ export function Questionnaire({ request, token }) {
     screen.current.focus();
     window.scrollTo(0, 0);
   }, [step]);
+  if (program)
+    return (
+      <ProgramQuestionnaire
+        request={request}
+        token={token}
+        program={program}
+        initial={step}
+      />
+    );
   const help = answers[8] > 0 && (
     <aside>
       Si estos pensamientos te afectan, contactá a un profesional de salud
@@ -227,6 +241,103 @@ export function Questionnaire({ request, token }) {
         real. Si estás en peligro, buscá ayuda en una emergencia ahora. No
         esperes una respuesta del formulario.
       </footer>
+    </>
+  );
+}
+
+function ProgramQuestionnaire({ request, token, program, initial }) {
+  const [step, setStep] = useState(initial),
+    [answers, setAnswers] = useState(program.questions.map(() => "")),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(false);
+  async function submit() {
+    setBusy(true);
+    setError(false);
+    try {
+      await request("submit", { token, answers });
+      setStep("done");
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <Notifications />
+      <header>
+        <b>Pulso</b>
+        <small>Programa de seguimiento</small>
+      </header>
+      <main id="screen" tabIndex={-1}>
+        {step === "used" ? (
+          <>
+            <h1>Este programa ya fue respondido</h1>
+            <p>Gracias por participar.</p>
+          </>
+        ) : step === "done" ? (
+          <>
+            <h1>Respuestas recibidas</h1>
+            <p>Gracias por completar el programa.</p>
+          </>
+        ) : step === "program" ? (
+          <>
+            <small>Programa personalizado</small>
+            <h1>{program.name}</h1>
+            {program.description && <p>{program.description}</p>}
+            <small>
+              Tus respuestas no se revisan en tiempo real. Este formulario no es
+              un canal de urgencias.
+            </small>
+            <h2>Actividades</h2>
+            <ol>
+              {program.activities.map((a, i) => (
+                <li key={i}>{a}</li>
+              ))}
+            </ol>
+            <button className="submit" onClick={() => setStep("questions")}>
+              Comenzar seguimiento
+            </button>
+          </>
+        ) : (
+          <>
+            <h1>Tu seguimiento</h1>
+            <p>
+              Respondé estas preguntas para compartir cómo te fue con las
+              actividades.
+            </p>
+            {program.questions.map((q, i) => (
+              <label className="programAnswer" key={i}>
+                {i + 1}. {q}
+                <textarea
+                  required
+                  maxLength="2000"
+                  value={answers[i]}
+                  onChange={(e) =>
+                    setAnswers(
+                      answers.map((a, j) => (j === i ? e.target.value : a)),
+                    )
+                  }
+                  rows="3"
+                />
+              </label>
+            ))}
+            {error && (
+              <aside>
+                No pudimos enviar las respuestas. Revisá la conexión e intentá
+                otra vez.
+              </aside>
+            )}
+            <button
+              className="submit"
+              disabled={busy || answers.some((a) => !a.trim())}
+              onClick={submit}
+            >
+              {busy ? "Enviando…" : "Enviar respuestas"}
+            </button>
+          </>
+        )}
+      </main>
     </>
   );
 }

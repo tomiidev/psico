@@ -9,9 +9,10 @@ import { Summary } from "./Summary";
 import { PatientAgenda } from "../agenda/Calendar";
 import { FollowUp } from "../tracking/Tracking";
 import { Relations } from "../relations/Relations";
+import { PatientPrograms } from "../programs/Programs";
 
 export function Sheet() {
-  const { followup, p, open, tab, navigate, nextLabel } = usePanel(),
+  const { followup, demo, p, open, tab, navigate, nextLabel } = usePanel(),
     last = p.notes[0]?.date || (!p.fresh ? "8 dic" : "");
   return (
     <>
@@ -42,11 +43,23 @@ export function Sheet() {
           "Mapa de relaciones",
           "Documentos",
           "Datos personales",
+          ...(demo ? ["Programas"] : []),
         ].map((label, i) =>
           !followup && i === 3 ? null : (
             <button
               key={i}
               className={tab === i ? "chosen" : ""}
+              disabled={label === "Documentos"}
+              aria-label={
+                label === "Documentos"
+                  ? "Documentos, temporalmente no disponible"
+                  : undefined
+              }
+              title={
+                label === "Documentos"
+                  ? "Temporalmente no disponible"
+                  : undefined
+              }
               onClick={() => navigate(i)}
             >
               {label}
@@ -62,6 +75,7 @@ export function Sheet() {
         <Relations />,
         <Documents />,
         <PatientForm type="personal" />,
+        ...(demo ? [<PatientPrograms patient={p} />] : []),
       ].map((element, i) =>
         tab === i ? <Fragment key={i}>{element}</Fragment> : null,
       )}

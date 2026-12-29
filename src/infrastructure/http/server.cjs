@@ -131,7 +131,11 @@ function handler(local, publicURL) {
             ? 7500000
             : local && path === "/profiles"
               ? 65536
-              : 1024)
+              : local && path === "/programs"
+                ? 100000
+                : path === "/submit"
+                  ? 150000
+                  : 1024)
         )
           return send(413, {});
       }
@@ -195,6 +199,20 @@ function handler(local, publicURL) {
       }
       if (local && path === "/contact")
         return known ? send(200, { email: store.contact(id) }) : send(400, {});
+      if (local && path === "/programs") {
+        if (data.action === "save")
+          return send(200, store.saveProgram(data.program) || {});
+        if (data.action === "assign" && known)
+          return send(
+            200,
+            (await store.assignProgram({
+              id,
+              programId: data.programId,
+              email: data.email,
+            })) || {},
+          );
+        return send(422, {});
+      }
       if (local && known && path === "/plan") {
         if (!store.plan(data)) return send(422, {});
         schedule();
@@ -214,9 +232,21 @@ function handler(local, publicURL) {
       const item = store.lookup(token);
       if (!item || item.expires < Date.now()) return send(410, {});
       if (path === "/check")
-        return send(200, { used: !!(item.state === "Respondido") });
+        return send(
+          200,
+          item.kind === "Programa"
+            ? {
+                used: !!(item.state === "Respondido"),
+                program: store.programFor(token)?.program,
+              }
+            : { used: !!(item.state === "Respondido") },
+        );
       if (path !== "/submit") return send(404, {});
       if (item.state === "Respondido") return send(409, {});
+      if (item.kind === "Programa")
+        return store.submitProgram(token, data.answers)
+          ? send(201, { ok: true })
+          : send(422, {});
       const routine = scoreRoutine(data.routine);
       if ((data.routine !== undefined && !routine) || !validAnswers(answers))
         return send(422, {});

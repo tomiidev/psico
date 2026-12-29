@@ -33,6 +33,7 @@
     "test": "node --test tests/*.test.mjs && node tests/integration/agenda-test.cjs && node tests/integration/store-test.cjs",
     "mongo:init": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/mongodb-init.mjs",
     "test:mongo": "node --test tests/integration/mongodb.test.mjs",
+    "test:programs": "node --test tests/integration/programs.test.mjs",
     "mongo:member": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/member.mjs",
     "mongo:web": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/web-schema.mjs"
   },

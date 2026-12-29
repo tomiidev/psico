@@ -31,6 +31,7 @@ import {
   review,
 } from "../../infrastructure/mongodb/delivery.mjs";
 import { cron } from "../../infrastructure/mongodb/cron.mjs";
+import { snapshotPrograms, saveProgram, assignProgram, checkProgram, submitProgram } from "../../infrastructure/mongodb/programs.mjs";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -98,8 +99,18 @@ async function dispatch(req, path) {
     if (!(await limit(root, "survey:" + req.headers.get("x-real-ip"), 90)))
       return fail(429);
     const raw = await req.text();
-    if (raw.length > 1024) return fail(413);
+    if (raw.length > (path === "submit" ? 100000 : 1024)) return fail(413);
     const data = JSON.parse(raw);
+    const program = (path === "check" && data.kind === "program") || path === "submit"
+      ? (await checkProgram(root, data.token)).status === 200
+      : false;
+    if (program) {
+      const result = path === "check"
+        ? await checkProgram(root, data.token)
+        : { status: await submitProgram(root, data.token, data.answers) };
+      return result.status === 200 ? json({ used: result.used, program: result.program })
+        : result.status === 201 ? json({ ok: true }, 201) : fail(result.status);
+    }
     const code = await answer(
       root,
       data.token,
@@ -129,6 +140,7 @@ async function dispatch(req, path) {
     post &&
     !(path === "profiles" && id === undefined) &&
     !(path === "profile" && data.action === "create") &&
+    path !== "programs" &&
     (typeof id !== "string" || !/^PAC-[A-Z0-9]+$/.test(id))
   )
     return fail(422);
@@ -156,12 +168,16 @@ async function dispatch(req, path) {
           plan: () => plan(db, data),
           review: () => review(db, data),
           contact: () => contact(db, id),
+          programs: async () => {
+            if (data.action === "save") return saveProgram(db, data.program);
+            if (data.action === "assign") return assignProgram(db, data);
+          },
         }
       : {
           profiles: () => directory(db),
           calendar: () => calendar(db),
           results: async () => summarizeResults(await results(db)),
-          tracking: () => snapshot(db),
+          tracking: async () => ({ ...(await snapshot(db)), ...(await snapshotPrograms(db)) }),
         };
     if (!Object.hasOwn(actions, path)) return fail(404);
     const result = await actions[path]();

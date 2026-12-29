@@ -22,6 +22,7 @@ const paths = new Set([
   "/profiles",
   "/results",
   "/tracking",
+  "/programs",
   "/profile",
   "/contact",
   "/plan",

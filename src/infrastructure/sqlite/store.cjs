@@ -1,4 +1,8 @@
-const { validPlan, inviteExpiry } = require("../../domain/followup.cjs");
+const {
+  validPlan,
+  validEmail,
+  inviteExpiry,
+} = require("../../domain/followup.cjs");
 const { DatabaseSync } = require("node:sqlite");
 const { randomBytes } = require("node:crypto");
 
@@ -23,14 +27,45 @@ function createStore(
  CREATE TABLE IF NOT EXISTS invites(token TEXT PRIMARY KEY,id TEXT,kind TEXT,created INTEGER,expires INTEGER,state TEXT,remindAt INTEGER,reminder TEXT);
  CREATE TABLE IF NOT EXISTS routines(token TEXT PRIMARY KEY, payload TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS responses(token TEXT PRIMARY KEY,id TEXT,at INTEGER,answers TEXT,total INTEGER);
+ CREATE TABLE IF NOT EXISTS program_templates(id TEXT PRIMARY KEY,payload TEXT NOT NULL,updated INTEGER NOT NULL);
+ CREATE TABLE IF NOT EXISTS program_assignments(token TEXT PRIMARY KEY,id TEXT,programId TEXT,payload TEXT NOT NULL,at INTEGER NOT NULL);
+ CREATE TABLE IF NOT EXISTS program_responses(token TEXT PRIMARY KEY,at INTEGER,answers TEXT NOT NULL);
  UPDATE invites SET state='Verificar envío' WHERE state='Enviando';
  UPDATE invites SET reminder='Verificar envío' WHERE reminder='Enviando';`);
   const get = (sql, ...args) => db.prepare(sql).get(...args);
   const run = (sql, ...args) => db.prepare(sql).run(...args);
+  const templateColumns = new Set(
+    db
+      .prepare("PRAGMA table_info(program_templates)")
+      .all()
+      .map((row) => row.name),
+  );
+  if (!templateColumns.has("approach"))
+    db.exec(
+      "ALTER TABLE program_templates ADD COLUMN approach TEXT NOT NULL DEFAULT 'Integrativo'",
+    );
+  if (!templateColumns.has("category"))
+    db.exec(
+      "ALTER TABLE program_templates ADD COLUMN category TEXT NOT NULL DEFAULT 'General'",
+    );
+  if (!templateColumns.has("source"))
+    db.exec(
+      "ALTER TABLE program_templates ADD COLUMN source TEXT NOT NULL DEFAULT 'custom'",
+    );
+  db.exec(
+    "CREATE INDEX IF NOT EXISTS program_assignments_patient_at ON program_assignments(id,at DESC)",
+  );
   const contact = (id) =>
     contacts.prepare("SELECT email FROM contacts WHERE id=?").get(id)?.email ||
     "";
   const { live, link, send } = require("../mail/transport.cjs")(base, env);
+  const programSendEnabled = env.PULSO_SEND === "yes";
+  const programLive = Boolean(
+    programSendEnabled &&
+    env.RESEND_API_KEY &&
+    env.SMTP_FROM &&
+    /^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(env.PULSO_URL || ""),
+  );
   const lookup = (key) => get("SELECT * FROM invites WHERE token=?", key);
   function issue(id, kind, now, remind = false) {
     const key = randomBytes(24).toString("base64url");
@@ -171,7 +206,394 @@ function createStore(
           r.url = link(token);
         return r;
       });
-    return { live, plans, history };
+    const programs = db
+      .prepare(
+        "SELECT id,payload,updated,approach,category,source FROM program_templates ORDER BY source DESC,approach,category",
+      )
+      .all()
+      .map((r) => ({
+        ...JSON.parse(r.payload),
+        id: r.id,
+        updated: r.updated,
+        approach: r.approach,
+        category: r.category,
+        source: r.source,
+      }));
+    const assignments = db
+      .prepare(
+        "SELECT a.token,a.id,a.programId,a.payload,a.at,r.at AS answeredAt,r.answers,i.state FROM program_assignments a LEFT JOIN program_responses r USING(token) LEFT JOIN invites i USING(token) ORDER BY a.at DESC",
+      )
+      .all()
+      .map((r) => ({
+        ...r,
+        payload: JSON.parse(r.payload),
+        answers: r.answers ? JSON.parse(r.answers) : null,
+        ...(!programLive && r.state === "Pendiente" && !r.answeredAt
+          ? { url: link(r.token) }
+          : {}),
+      }));
+    return {
+      live,
+      programLive,
+      programSendEnabled,
+      plans,
+      history,
+      programs,
+      assignments,
+    };
+  }
+  function saveProgram(data) {
+    if (
+      !data ||
+      typeof data.name !== "string" ||
+      !data.name.trim() ||
+      data.name.trim().length > 100 ||
+      !Array.isArray(data.activities) ||
+      !Array.isArray(data.questions) ||
+      data.activities.length > 20 ||
+      data.questions.length > 30
+    )
+      return false;
+    const approaches = [
+      "TCC",
+      "Psicoanálisis",
+      "ACT",
+      "Sistémica",
+      "Mindfulness",
+      "Integrativo",
+      "Personalizado",
+    ];
+    const clean = {
+      name: data.name.trim(),
+      description: String(data.description || "")
+        .trim()
+        .slice(0, 1200),
+      approach: approaches.includes(data.approach)
+        ? data.approach
+        : "Personalizado",
+      category:
+        String(data.category || "General")
+          .trim()
+          .slice(0, 80) || "General",
+      duration:
+        String(data.duration || "A acordar")
+          .trim()
+          .slice(0, 40) || "A acordar",
+      reviewer: String(data.reviewer || "")
+        .trim()
+        .slice(0, 120),
+      activities: data.activities
+        .map(String)
+        .map((x) => x.trim())
+        .filter(Boolean)
+        .slice(0, 20),
+      questions: data.questions
+        .map(String)
+        .map((x) => x.trim())
+        .filter(Boolean)
+        .slice(0, 30),
+    };
+    if (
+      !clean.activities.length ||
+      !clean.questions.length ||
+      clean.activities.some((x) => x.length > 500) ||
+      clean.questions.some((x) => x.length > 300)
+    )
+      return false;
+    const id =
+      typeof data.id === "string" &&
+      get("SELECT id FROM program_templates WHERE id=?", data.id)
+        ? data.id
+        : randomBytes(12).toString("hex");
+    const prior = get("SELECT source FROM program_templates WHERE id=?", id);
+    const source = prior?.source || "custom";
+    run(
+      "INSERT OR REPLACE INTO program_templates(id,payload,updated,approach,category,source) VALUES(?,?,?,?,?,?)",
+      id,
+      JSON.stringify(clean),
+      Date.now(),
+      clean.approach,
+      clean.category,
+      source,
+    );
+    return { ...clean, id, source };
+  }
+  const starterPrograms = [
+    {
+      id: "base-tcc-registro",
+      approach: "TCC",
+      category: "Pensamientos y emociones",
+      duration: "A acordar",
+      name: "Registro de situación, pensamiento y emoción",
+      description:
+        "Material de apoyo para observar relaciones posibles entre situaciones, interpretaciones y emociones. No busca establecer una explicación única.",
+      reviewer: "Material inicial · pendiente de revisión profesional",
+      activities: [
+        "Elegí una situación concreta de la semana y anotá qué ocurrió, evitando agregar conclusiones.",
+        "Registrá el pensamiento que apareció, la emoción y su intensidad de 0 a 10.",
+        "Anotá qué evidencia observás a favor y qué otra lectura también podría ser posible.",
+        "Traé un ejemplo a la próxima sesión para revisarlo en conjunto.",
+      ],
+      questions: [
+        "¿Qué situación registraste y qué pensamiento apareció?",
+        "¿Qué emoción notaste y cómo cambió al considerar otra lectura?",
+        "¿Qué te gustaría explorar en sesión?",
+      ],
+    },
+    {
+      id: "base-tcc-activacion",
+      approach: "TCC",
+      category: "Rutina y actividades",
+      duration: "A acordar",
+      name: "Actividades pequeñas con sentido",
+      description:
+        "Propuesta de observación y planificación gradual. Ajustar expectativas, accesibilidad y ritmo con el paciente.",
+      reviewer: "Material inicial · pendiente de revisión profesional",
+      activities: [
+        "Elegí una actividad breve que conecte con algo importante para vos.",
+        "Definí cuándo y dónde sería más viable hacerla; prepará una alternativa más pequeña.",
+        "Antes y después, registrá energía y estado de ánimo de 0 a 10, sin usarlo como evaluación de éxito o fracaso.",
+        "Revisá qué facilitó o dificultó realizarla.",
+      ],
+      questions: [
+        "¿Qué actividad intentaste y qué significado tiene para vos?",
+        "¿Qué ayudó o puso obstáculos?",
+        "¿Qué ajuste realista te gustaría probar?",
+        "¿Cómo te sentiste antes y después?",
+      ],
+    },
+    {
+      id: "base-psicoanalisis-asociaciones",
+      approach: "Psicoanálisis",
+      category: "Asociaciones y temas",
+      duration: "A acordar",
+      name: "Registro de asociaciones y escenas significativas",
+      description:
+        "Soporte para llevar material subjetivo a sesión. Las asociaciones se exploran con el profesional y no se interpretan automáticamente desde el formulario.",
+      reviewer: "Material inicial · pendiente de revisión profesional",
+      activities: [
+        "Anotá una escena, recuerdo o tema que haya quedado presente durante la semana.",
+        "Escribí libremente durante unos minutos lo que te venga a la mente, sin buscar una conclusión.",
+        "Si aparece una pausa, una duda o un cambio de tema, podés registrarlo tal como lo notaste.",
+        "Elegí qué fragmento te interesa retomar en sesión.",
+      ],
+      questions: [
+        "¿Qué escena o tema elegiste traer?",
+        "¿Qué asociaciones o recuerdos aparecieron al escribir?",
+        "¿Qué parte te gustaría conversar en sesión?",
+      ],
+    },
+    {
+      id: "base-act-valores",
+      approach: "ACT",
+      category: "Valores y acción comprometida",
+      duration: "A acordar",
+      name: "Un paso pequeño hacia lo importante",
+      description:
+        "Invitación a identificar una dirección valiosa y observar qué ocurre al acercarse a ella, incluso cuando aparecen experiencias difíciles.",
+      reviewer: "Material inicial · pendiente de revisión profesional",
+      activities: [
+        "Elegí un área de vida importante para vos y describí qué valor querés expresar allí.",
+        "Definí una acción pequeña y concreta para esta semana.",
+        "Cuando aparezca una barrera interna, nombrá brevemente lo que notás y decidí si querés continuar, ajustar o pausar.",
+        "Registrá lo que aprendiste, sin calificarlo como éxito o fracaso.",
+      ],
+      questions: [
+        "¿Qué valor o área elegiste?",
+        "¿Qué paso intentaste y qué barreras notaste?",
+        "¿Qué aprendiste sobre lo que te importa?",
+      ],
+    },
+    {
+      id: "base-sistemica-patrones",
+      approach: "Sistémica",
+      category: "Relaciones y contexto",
+      duration: "A acordar",
+      name: "Observar secuencias en contexto",
+      description:
+        "Guía para describir interacciones y contexto sin asignar culpas ni asumir causalidad. Adaptar al encuadre individual, familiar o de pareja.",
+      reviewer: "Material inicial · pendiente de revisión profesional",
+      activities: [
+        "Elegí una interacción concreta y describí qué pasó antes, durante y después.",
+        "Anotá qué hizo cada persona observablemente, evitando atribuir intenciones.",
+        "Buscá una ocasión en que la secuencia haya sido distinta, aunque sea un poco.",
+        "Traé a sesión una pregunta sobre el patrón que observaste.",
+      ],
+      questions: [
+        "¿Qué secuencia observaste y en qué contexto?",
+        "¿Qué respuesta distinta apareció alguna vez?",
+        "¿Qué pregunta te surge sobre esta interacción?",
+      ],
+    },
+    {
+      id: "base-mindfulness-observacion",
+      approach: "Mindfulness",
+      category: "Atención y experiencia presente",
+      duration: "A acordar",
+      name: "Pausa breve de observación",
+      description:
+        "Ejercicio optativo de atención a la experiencia presente. Se puede omitir o adaptar si genera malestar.",
+      reviewer: "Material inicial · pendiente de revisión profesional",
+      activities: [
+        "Elegí un momento tranquilo y una duración breve que te resulte cómoda.",
+        "Orientá la atención a un ancla sencilla, como sonidos del entorno o el contacto de los pies con el suelo.",
+        "Cuando notes que la atención se fue, reconocelo con amabilidad y volvé al ancla si querés.",
+        "Podés detenerte en cualquier momento y describir qué necesitás.",
+      ],
+      questions: [
+        "¿Qué ancla elegiste y cuánto tiempo te resultó cómodo?",
+        "¿Qué notaste al volver la atención?",
+        "¿Qué adaptarías o preferís conversar antes de repetir?",
+      ],
+    },
+  ];
+  for (const program of starterPrograms) {
+    if (get("SELECT id FROM program_templates WHERE id=?", program.id))
+      continue;
+    const { id, ...payload } = program;
+    run(
+      "INSERT INTO program_templates(id,payload,updated,approach,category,source) VALUES(?,?,?,?,?,?)",
+      id,
+      JSON.stringify(payload),
+      Date.now(),
+      program.approach,
+      program.category,
+      "library",
+    );
+  }
+  if (seedDemo) {
+    const examples = [
+      ["base-tcc-registro", 2],
+      ["base-act-valores", 1],
+      ["base-sistemica-patrones", 0],
+    ];
+    const fixtures = require("../demo/fixtures.cjs").cases;
+    for (let i = 0; i < examples.length && i < fixtures.length; i++) {
+      const [programId, daysAgo] = examples[i];
+      const patientId = fixtures[i].id;
+      if (
+        get(
+          "SELECT token FROM program_assignments WHERE id=? AND programId=?",
+          patientId,
+          programId,
+        )
+      )
+        continue;
+      const template = get(
+        "SELECT payload FROM program_templates WHERE id=?",
+        programId,
+      );
+      if (!template) continue;
+      const at = Date.now() - daysAgo * day;
+      const token = randomBytes(24).toString("base64url");
+      run(
+        "INSERT INTO invites VALUES(?,?,?,?,?,?,?,NULL)",
+        token,
+        patientId,
+        "Programa",
+        at,
+        at + 3 * day,
+        "Pendiente",
+        null,
+      );
+      run(
+        "INSERT INTO program_assignments VALUES(?,?,?,?,?)",
+        token,
+        patientId,
+        programId,
+        template.payload,
+        at,
+      );
+    }
+  }
+  async function assignProgram({ id, programId, email: recipient }) {
+    const patient = contacts
+      .prepare("SELECT id FROM identity WHERE id=?")
+      .get(id);
+    const template = get(
+      "SELECT payload FROM program_templates WHERE id=?",
+      programId,
+    );
+    const email =
+      typeof recipient === "string" ? recipient.trim() : contact(id);
+    if (
+      !patient ||
+      !template ||
+      !validEmail(email) ||
+      get("SELECT 1 FROM archived WHERE id=?", id)
+    )
+      return false;
+    const token = issue(id, "Programa", Date.now());
+    run(
+      "INSERT INTO program_assignments VALUES(?,?,?,?,?)",
+      token,
+      id,
+      programId,
+      template.payload,
+      Date.now(),
+    );
+    let state = "Pendiente";
+    let reason;
+    if (programSendEnabled && !programLive) {
+      state = "Error de envío";
+      reason =
+        "Falta completar PULSO_SEND=yes, RESEND_API_KEY, SMTP_FROM y PULSO_URL HTTPS.";
+    } else if (programLive) {
+      const { sendRegistration } = await import("../mail/resend.mjs");
+      const delivery = await sendRegistration(
+        {
+          recipient: email,
+          again: false,
+          program: true,
+          url: env.PULSO_URL + "/patient.html#" + token,
+          expires: Date.now() + 3 * day,
+          key: token,
+        },
+        fetch,
+        env,
+      );
+      state = delivery.state;
+      reason = delivery.reason;
+    }
+    run("UPDATE invites SET state=? WHERE token=?", state, token);
+    return { ok: true, state: lookup(token).state, reason };
+  }
+  function programFor(token) {
+    const row = get(
+      "SELECT payload FROM program_assignments WHERE token=?",
+      token,
+    );
+    return (
+      row && {
+        program: JSON.parse(row.payload),
+        answered: !!get(
+          "SELECT token FROM program_responses WHERE token=?",
+          token,
+        ),
+      }
+    );
+  }
+  function submitProgram(token, answers, at = Date.now()) {
+    const row = lookup(token),
+      program = programFor(token);
+    if (
+      !row ||
+      row.expires <= at ||
+      row.state === "Respondido" ||
+      !program ||
+      !Array.isArray(answers) ||
+      answers.length !== program.program.questions.length ||
+      answers.some((x) => typeof x !== "string" || !x.trim() || x.length > 2000)
+    )
+      return false;
+    run(
+      "INSERT INTO program_responses VALUES(?,?,?)",
+      token,
+      at,
+      JSON.stringify(answers),
+    );
+    run("UPDATE invites SET state='Respondido' WHERE token=?", token);
+    return true;
   }
   return {
     agenda: require("./agenda.cjs")(db, run, get, seedDemo),
@@ -183,6 +605,10 @@ function createStore(
     issue,
     tick,
     snapshot,
+    saveProgram,
+    assignProgram,
+    programFor,
+    submitProgram,
     contact,
     close() {
       db.close();

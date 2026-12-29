@@ -24,6 +24,8 @@ Suspender un consultorio revoca las sesiones clínicas, bloquea nuevos ingresos 
 
 El panel muestra datos de administración y excluye historias clínicas, archivos y respuestas. Los cambios se registran en web_admin_log. Las altas por terminal siguen disponibles y aparecen en el panel como consultorios sin plan hasta editarlos.
 
+La pestaña **Programas** está disponible en Cloud. La biblioteca base se lee de `web_program_library` en MongoDB; `npm run mongo:web` instala sus plantillas iniciales y agrega solo las que todavía no existen. Las plantillas propias, asignaciones y respuestas se guardan en `web_programs`, acotadas al `tenantId` y `professionalId` de la sesión. Las respuestas públicas resuelven el ámbito a partir de la invitación firmada y conservan vencimiento y consumo único. Para bases ya instaladas, ejecutá `npm run mongo:web` antes de desplegar la versión que habilita el flujo.
+
 ## Administración por terminal
 
 Desde una terminal privada con acceso administrativo, usá los siguientes ejemplos. Cada alta muestra una contraseña generada y el identificador del consultorio. Guardá la contraseña en un gestor seguro.

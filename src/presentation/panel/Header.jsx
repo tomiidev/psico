@@ -6,6 +6,7 @@ const icons = {
   calendar: "M4 5h16v16H4z M8 3v4m8-4v4M4 10h16",
   review: "M4 4h16v16H4z M8 12l3 3 5-6",
   tracking: "M2 12h5l3-8 4 16 3-8h5",
+  programs: "M4 4h16v16H4z M8 8h8M8 12h8M8 16h5",
 };
 function Icon({ path }) {
   return (
@@ -24,7 +25,7 @@ function Icon({ path }) {
     </svg>
   );
 }
-export function Header({ demo, followup, cases, mode, switchMode }) {
+export function Header({ demo, programsAvailable = false, followup, cases, mode, switchMode }) {
   const drawer = useRef(null);
   const [mobile, setMobile] = useState(false);
   useEffect(() => {
@@ -63,6 +64,7 @@ export function Header({ demo, followup, cases, mode, switchMode }) {
                   cases.filter((c) => !c.archived && pending(c)).length,
               ],
               ["tracking", "Seguimientos"],
+              ...(demo || programsAvailable ? [["programs", "Programas"]] : []),
             ]
           : []),
       ].map(([key, label]) => (

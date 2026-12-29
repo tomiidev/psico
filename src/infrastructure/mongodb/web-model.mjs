@@ -62,6 +62,17 @@ export const webModel = {
   ),
   web_limits: schema({ _id: str, count: num, until: date }),
   web_audit: schema({ at: date, actor: str, route: str }),
+  web_programs: schema({
+    _id: str,
+    type: { enum: ["template", "assignment"] },
+    payload: obj,
+    updated: num,
+  }),
+  web_program_library: schema({
+    _id: str,
+    payload: obj,
+    updated: num,
+  }),
 };
 
 import { primary, clinicalCollections } from "./workspace.mjs";

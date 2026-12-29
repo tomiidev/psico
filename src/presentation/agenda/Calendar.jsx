@@ -90,6 +90,32 @@ export function Calendar() {
   const { day: d, setDay, onDay, open } = usePanel();
   const dayIndex = (new Date(d).getUTCDay() + 6) % 7;
   const monday = d - dayIndex * DAY;
+  const [view, setView] = useState("day");
+  const date = new Date(d);
+  const monthStart = midnight(
+    `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-01`,
+  );
+  const monthOffset = (new Date(monthStart).getUTCDay() + 6) % 7;
+  const monthDays = new Date(
+    new Date(monthStart).getUTCFullYear(),
+    new Date(monthStart).getUTCMonth() + 1,
+    0,
+  ).getUTCDate();
+  const monthCells = Array.from(
+    { length: Math.ceil((monthOffset + monthDays) / 7) * 7 },
+    (_, i) => {
+    const dayNumber = i - monthOffset + 1;
+    if (dayNumber < 1 || dayNumber > monthDays) return null;
+    const day = monthStart + (dayNumber - 1) * DAY;
+    return { day, number: dayNumber, visits: onDay(day) };
+    },
+  );
+  const year = new Date(d).getUTCFullYear();
+  const monthName = (month) =>
+    new Date(Date.UTC(year, month, 1)).toLocaleDateString("es-UY", {
+      month: "long",
+      timeZone: "UTC",
+    });
   const week = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map(
     (name, i) => {
       const date = monday + i * DAY;
@@ -102,6 +128,34 @@ export function Calendar() {
   const minutes = rows.reduce((sum, row) => sum + row.minutes, 0);
   const current = today();
   const book = () => open("booking", { fromDay: true });
+  const move = (delta) => {
+    if (view === "day") setDay(d + delta * DAY);
+    else if (view === "week") setDay(d + delta * 7 * DAY);
+    else if (view === "month") {
+      const next = new Date(Date.UTC(year, date.getUTCMonth() + delta, 1));
+      setDay(
+        midnight(
+          `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, "0")}-01`,
+        ),
+      );
+    } else setDay(midnight(`${year + delta}-01-01`));
+  };
+  const periodTitle =
+    view === "year"
+      ? String(year)
+      : view === "month"
+        ? monthName(date.getUTCMonth()) + " " + year
+        : view === "day"
+          ? dayName(d, true)
+          : `${dayName(monday)} – ${dayName(monday + 6 * DAY)}`;
+  const count =
+    view === "day"
+      ? rows.length
+      : view === "week"
+        ? total
+        : view === "month"
+          ? monthCells.reduce((n, cell) => n + (cell?.visits.length || 0), 0)
+          : calendarYearCount(onDay, year);
   return (
     <div className="agendaView">
       <div className="agendaHeading">
@@ -113,26 +167,49 @@ export function Calendar() {
           ＋ Agendar sesión
         </button>
       </div>
-      <section className="planner" aria-label="Agenda semanal">
+      <section className="planner" aria-label="Calendario de agenda">
         <div className="agendaHeading">
           <div>
-            <h2>
-              {dayName(monday)} – {dayName(monday + 6 * DAY)}
-            </h2>
-            <small>{sessionCount(total)} en la semana</small>
+            <h2>{periodTitle}</h2>
+            <small>
+              {sessionCount(count)} en{" "}
+              {view === "day"
+                ? "el día"
+                : view === "week"
+                  ? "la semana"
+                  : view === "month"
+                    ? "el mes"
+                    : "el año"}
+            </small>
           </div>
           <div className="agendaNav">
+            <div className="viewTabs" role="group" aria-label="Vista de agenda">
+              {[
+                ["day", "Día"],
+                ["week", "Semana"],
+                ["month", "Mes"],
+                ["year", "Año"],
+              ].map(([key, label]) => (
+                <button
+                  key={key}
+                  aria-pressed={view === key}
+                  onClick={() => setView(key)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
             <div className="tools">
               <button
-                aria-label="Semana anterior"
-                onClick={() => setDay(d - 7 * DAY)}
+                aria-label={`${view === "day" ? "Día" : view === "week" ? "Semana" : view === "month" ? "Mes" : "Año"} anterior`}
+                onClick={() => move(-1)}
               >
                 ‹
               </button>
               <button onClick={() => setDay(current)}>Hoy</button>
               <button
-                aria-label="Semana siguiente"
-                onClick={() => setDay(d + 7 * DAY)}
+                aria-label={`${view === "day" ? "Día" : view === "week" ? "Semana" : view === "month" ? "Mes" : "Año"} siguiente`}
+                onClick={() => move(1)}
               >
                 ›
               </button>
@@ -149,7 +226,8 @@ export function Calendar() {
             />
           </div>
         </div>
-        <div className="week">
+        {view === "week" && (
+          <div className="week">
           {week.map(({ name, date, visits }) => (
             <button
               key={date}
@@ -177,9 +255,72 @@ export function Calendar() {
               </small>
             </button>
           ))}
-        </div>
+          </div>
+        )}
+        {view === "month" && (
+          <div
+            className="monthCalendar"
+            role="grid"
+            aria-label={`Calendario de ${periodTitle}`}
+          >
+          {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((name) => <b className="monthWeekday" key={name}>{name}</b>)}
+            {monthCells.map((cell, i) =>
+              cell ? (
+                <button
+                  key={cell.day}
+                  className="monthDate"
+                  role="gridcell"
+                  aria-pressed={cell.day === d}
+                  aria-current={cell.day === current ? "date" : undefined}
+                  aria-label={`${dayName(cell.day, true)}, ${sessionCount(cell.visits.length)}`}
+                  onClick={() => setDay(cell.day)}
+                >
+                  <b>{cell.number}</b>
+                  <small>
+                    {cell.visits.length
+                      ? `${cell.visits.length} ${cell.visits.length === 1 ? "cita" : "citas"}`
+                      : " "}
+                  </small>
+                </button>
+              ) : (
+                <span
+                  className="monthDate blank"
+                  key={`blank-${i}`}
+                  aria-hidden="true"
+                />
+              ),
+            )}
+          </div>
+        )}
+        {view === "year" && (
+          <div className="yearCalendar">
+            {Array.from({ length: 12 }, (_, month) => {
+              const start = midnight(
+                `${year}-${String(month + 1).padStart(2, "0")}-01`,
+              );
+              const days = new Date(year, month + 1, 0).getDate();
+              const monthCount = Array.from({ length: days }, (_, i) =>
+                onDay(start + i * DAY).length,
+              ).reduce((a, b) => a + b, 0);
+              return (
+                <button
+                  key={month}
+                  className="yearMonth"
+                  onClick={() => {
+                    setDay(start);
+                    setView("month");
+                  }}
+                >
+                  <b>{monthName(month)}</b>
+                  <span>{sessionCount(monthCount)}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </section>
-      <section className="agendaDay" aria-label="Sesiones del día">
+      {(view === "day" || view === "week" || view === "month") && (
+        <section className="agendaDay" aria-label="Sesiones del día">
         <div className="agendaHeading" aria-live="polite">
           <h2>{dayName(d, true)}</h2>
           <div className="agendaTotals">
@@ -202,9 +343,19 @@ export function Calendar() {
             </button>
           </div>
         )}
-      </section>
+        </section>
+      )}
     </div>
   );
+}
+
+function calendarYearCount(onDay, year) {
+  let total = 0;
+  for (let month = 0; month < 12; month++) {
+    const days = new Date(year, month + 1, 0).getDate();
+    for (let day = 1; day <= days; day++) total += onDay(midnight(`${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`)).length;
+  }
+  return total;
 }
 export function Booking({ row, cancel, fromDay }) {
   const {

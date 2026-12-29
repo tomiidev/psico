@@ -11,6 +11,7 @@ import { Sheet, PatientForm, ArchiveConfirmation } from "../patients/Sheet";
 import { Editor } from "../patients/Notes";
 import { Calendar, Booking } from "../agenda/Calendar";
 import { Tracking, Configuration, Invitation } from "../tracking/Tracking";
+import { ProgramAssignment, Programs } from "../programs/Programs";
 
 const dialogs = {
   archive: ArchiveConfirmation,
@@ -19,6 +20,7 @@ const dialogs = {
   booking: Booking,
   configure: Configuration,
   invite: Invitation,
+  programAssign: ProgramAssignment,
 };
 export function Panel({ api, dates, demo, cloud = false }) {
   const followup = demo || cloud;
@@ -167,8 +169,12 @@ export function Panel({ api, dates, demo, cloud = false }) {
   }, [selected, p?.loaded, noteFor]);
   const latest = p?.recent?.at(-1);
   const recorded = p?.records?.at(-1);
-  const stale = selected && p.loaded && latest &&
-    (!recorded || latest.at > recorded.at ||
+  const stale =
+    selected &&
+    p.loaded &&
+    latest &&
+    (!recorded ||
+      latest.at > recorded.at ||
       (latest.at === recorded.at && latest.key !== recorded.key));
   useEffect(() => {
     if (!stale || failed === selected) return;
@@ -257,6 +263,7 @@ export function Panel({ api, dates, demo, cloud = false }) {
     <Context.Provider value={value}>
       <Header
         demo={demo}
+        programsAvailable={cloud}
         followup={followup}
         cases={cases}
         mode={mode}
@@ -301,6 +308,8 @@ export function Panel({ api, dates, demo, cloud = false }) {
             <Calendar />
           ) : mode === "tracking" ? (
             <Tracking />
+          ) : mode === "programs" ? (
+            <Programs />
           ) : p && (!p.loaded || stale) ? (
             failed === id ? (
               <section>
@@ -324,7 +333,9 @@ export function Panel({ api, dates, demo, cloud = false }) {
       </footer>
       {Dialog ? (
         <Modal
-          key={modal.type}
+          key={
+            modal.type + (modal.program?.id ?? "") + (modal.patient?.id ?? "")
+          }
           busy={modal.busy}
           labelledBy={modal.labelledBy}
           describedBy={modal.describedBy}

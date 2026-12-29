@@ -1,4 +1,6 @@
 import { MongoClient } from "mongodb";
+import { createRequire } from "node:module";
+import { seedProgramLibrary } from "../src/infrastructure/mongodb/programLibrary.mjs";
 import {
   installWebModel,
   migrateWeb,
@@ -12,11 +14,14 @@ try {
   if (process.argv.includes("--migrate-default"))
     await migrateWeb(client.db(name));
   else await installWebModel(client.db(name));
+  const library = createRequire(import.meta.url)("../src/infrastructure/programCatalog.cjs");
+  const db = client.db(name);
+  await seedProgramLibrary(db, library);
   console.log(
     "Validación web instalada en",
     name,
     Object.keys(webModel).length,
-    "colecciones",
+    "colecciones; biblioteca base sincronizada",
   );
 } finally {
   await client.close();

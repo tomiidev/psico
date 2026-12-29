@@ -10,6 +10,7 @@ export const clinicalCollections = Object.freeze([
   "web_invites",
   "web_receipts",
   "web_audit",
+  "web_programs",
 ]);
 const workspaces = new WeakSet();
 export function requireWorkspace(db) {
@@ -93,6 +94,13 @@ export function workspace(db, { tenantId, professionalId }) {
         updateMany: (q, u, o) => target.updateMany(bind(q), checked(u), o),
         findOneAndUpdate: (q, u, o) =>
           target.findOneAndUpdate(bind(q), checked(u), o),
+      };
+    },
+    programLibrary() {
+      const target = db.collection("web_program_library");
+      return {
+        find: (query, options) => target.find(query, options),
+        findOne: (query, options) => target.findOne(query, options),
       };
     },
   };
