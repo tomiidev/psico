@@ -1,0 +1,48 @@
+@import "@fontsource-variable/dm-sans/standard.css";
+
+:root {
+  --type-caption: 0.75rem;
+  --type-small: 0.8125rem;
+  --type-ui: 0.875rem;
+  --type-label: 0.9375rem;
+  --type-body: 1rem;
+  --type-section: 1.125rem;
+  --type-title: 1.5rem;
+  --type-brand: 1.4375rem;
+  --tracking-title: -0.03em;
+  font-family: "DM Sans Variable", "Segoe UI", sans-serif;
+  font-optical-sizing: auto;
+  line-height: 1.5;
+}
+
+:where(h1, h2, h3, h4) {
+  line-height: 1.22;
+  font-weight: 660;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+:where(h1) {
+  font-size: var(--type-title);
+  letter-spacing: var(--tracking-title);
+}
+:where(h2) {
+  font-size: var(--type-section);
+}
+:where(h3) {
+  font-size: var(--type-label);
+}
+:where(b, strong) {
+  font-weight: 650;
+}
+:where(small) {
+  font-size: var(--type-caption);
+}
+:where(time, td, input[type="number"]) {
+  font-variant-numeric: tabular-nums;
+}
+:where(button, input, textarea, select) {
+  font: inherit;
+}
+:where(p, textarea) {
+  line-height: 1.55;
+}

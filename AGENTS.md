@@ -1,3 +1,11 @@
+## Pulso · contexto para agentes
+
+Antes de modificar el proyecto, leé [el mapa de trabajo](docs/contexto-agentes.md) y revisá `git status --short`. Conservá los cambios previos del usuario. La [guía de operación](docs/README.md) distingue la demo, producción local y Cloud.
+
+- Trabajá en `src/`. La carpeta `legacy/` es histórica. Usá `npm run dev` para iniciar Next.js y la API de la demo juntos.
+- Usá datos ficticios. Evitá exponer secretos, historias clínicas o contenido de `storage/` en commits, registros y pruebas.
+- Para cambios en pacientes, verificá ambos servidores, la carga individual de fichas y las vistas de tarjetas, lista y sidebar. Los 40 pacientes corresponden a una base local concreta.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

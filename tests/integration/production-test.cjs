@@ -41,6 +41,14 @@ if (!url) throw Error("Usar npm run test:panel");
     const response = await navigation;
     assert.doesNotMatch(await response.text(), /PAC-014|Lucía Pereira/);
     await page.getByText("Todavía no hay pacientes").waitFor();
+    const restricted = await page.request.post(url + "/contact", {
+      headers: { Origin: url },
+      data: { id: "PAC-MISSING" },
+    });
+    assert.equal(restricted.status(), 404);
+    assert.deepEqual(await restricted.json(), {});
+    assert.equal(restricted.headers()["cache-control"], "no-store");
+    assert.ok(Number(restricted.headers()["x-session-expires"]) > Date.now());
     assert.doesNotMatch(
       await page.innerText("body"),
       /Seguimientos|Por revisar/,

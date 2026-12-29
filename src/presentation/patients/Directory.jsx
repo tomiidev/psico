@@ -1,17 +1,101 @@
 import { ActionButton } from "../ActionButton";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePanel, Portrait } from "../panel/context";
 import { pending, statusFor } from "../../domain/clinical.mjs";
-import { matchesPatient } from "../../domain/patient.mjs";
+
 import { dayName, today, hm } from "../../domain/calendar.mjs";
-export function Sidebar({ choose }) {
-  const { demo, mode, query, search, cases, p, upcoming } = usePanel();
-  const rows = cases.filter(
-    (c) =>
-      !c.archived &&
-      (mode !== "review" || pending(c)) &&
-      matchesPatient(c, query),
+function PageControls({ result, setPage }) {
+  if (!(result?.pages > 1)) return null;
+  const { page } = result;
+  return (
+    <nav className="patientPages" aria-label="Páginas de pacientes">
+      <button disabled={page === 1} onClick={() => setPage(page - 1)}>
+        Anterior
+      </button>
+      <span aria-live="polite">
+        {page} de {result.pages}
+      </span>
+      <button
+        disabled={page === result.pages}
+        onClick={() => setPage(page + 1)}
+      >
+        Siguiente
+      </button>
+    </nav>
   );
+}
+
+function usePatientPage(group) {
+  const { api, demo, mode, query, cases } = usePanel();
+  const review = mode === "review";
+  const [page, setPage] = useState(1);
+  const [result, setResult] = useState(null);
+  const [attempt, retry] = useState(0);
+  const directory = JSON.stringify(
+    cases.map((c) => [c.id, c.name, c.archived]),
+  );
+  const drafts =
+    demo && group !== undefined
+      ? JSON.stringify(
+          cases
+            .filter(
+              (c) => c.draft || Object.values(c.buffers ?? {}).some(Boolean),
+            )
+            .map((c) => c.id),
+        )
+      : "";
+  const pendingIds =
+    review || (demo && group !== undefined)
+      ? JSON.stringify(cases.filter(pending).map((c) => c.id))
+      : "";
+  useEffect(() => {
+    let active = true;
+    setResult(null);
+    const timer = setTimeout(
+      async () => {
+        try {
+          const next = await api.patientPage({
+            group,
+            drafts: drafts ? JSON.parse(drafts) : undefined,
+            query,
+            page,
+            review,
+            pending: demo && pendingIds ? JSON.parse(pendingIds) : undefined,
+          });
+          if (active) {
+            setResult(next);
+            setPage(next.page);
+          }
+        } catch {
+          if (active) setResult({ error: true });
+        }
+      },
+      query ? 180 : 0,
+    );
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [
+    api,
+    query,
+    page,
+    review,
+    demo,
+    pendingIds,
+    directory,
+    attempt,
+    group,
+    drafts,
+  ]);
+  const rows =
+    result?.ids?.map((id) => cases.find((c) => c.id === id)).filter(Boolean) ??
+    [];
+  return { rows, result, page, setPage, retry };
+}
+export function Sidebar({ choose }) {
+  const { demo, mode, query, search, p, upcoming } = usePanel();
+  const { rows, result, page, setPage, retry } = usePatientPage();
   return (
     <>
       <h2>{mode === "review" ? "Por revisar" : "Pacientes"}</h2>
@@ -20,10 +104,17 @@ export function Sidebar({ choose }) {
         aria-label="Nombre o código"
         placeholder="Nombre o código…"
         value={query}
-        onChange={(e) => search(e.target.value)}
+        onChange={(e) => {
+          setPage(1);
+          search(e.target.value);
+        }}
       />
-      <div id="list">
-        {rows.length ? (
+      <div id="list" key={page} aria-busy={!result}>
+        {!result ? (
+          <span role="status">Cargando…</span>
+        ) : result.error ? (
+          <button onClick={() => retry((n) => n + 1)}>Reintentar carga</button>
+        ) : rows.length ? (
           rows.map((c) => (
             <button
               key={c.id}
@@ -39,57 +130,93 @@ export function Sidebar({ choose }) {
             </button>
           ))
         ) : (
-          <p>Sin resultados</p>
+          <span role="status">Sin resultados</span>
         )}
       </div>
+      <PageControls result={result} setPage={setPage} />
     </>
   );
 }
 function Card({ c }) {
-  const { demo, nextLabel, go, archive } = usePanel(),
-    last = c.records?.at(-1);
-  if (c.archived)
-    return (
-      <section className="profile">
-        <h3>{c.name || c.id}</h3>
-        <p>{c.id} · Archivado</p>
-        <ActionButton onClick={() => archive(c)}>Reactivar ficha</ActionButton>
-      </section>
-    );
+  const { demo, upcoming, labelTime, go, archive } = usePanel();
+  const next = !c.archived && upcoming(c)[0];
+  const last = (c.recent ?? c.records)?.at(-1);
+  const draft = c.draft || c.hasNoteDraft;
+  const preview = c.notes?.[0]?.body || c.clinical?.next || c.plan;
   return (
     <section className="profile">
-      <div className="row">
+      <div className="patientIdentity">
         <Portrait c={c} />
         <div className="identity">
-          <button className="link" onClick={() => go(c)}>
-            {c.name || c.id}
-          </button>
-          <small>
-            {c.id} · {nextLabel(c)}
-          </small>
+          {c.archived ? (
+            <h3>{c.name || c.id}</h3>
+          ) : (
+            <button className="link" onClick={() => go(c)}>
+              {c.name || c.id}
+            </button>
+          )}
+          {c.name && <small>{c.id}</small>}
         </div>
-      </div>
-      {demo && (
-        <div className="row">
-          <span className={"badge " + (pending(c) ? "attention" : "")}>
+        {c.archived ? (
+          <span className="badge">Archivado</span>
+        ) : demo ? (
+          <span className={pending(c) ? "badge attention" : "badge"}>
             {statusFor(c)}
           </span>
-          <small>
-            PHQ-9 · {last || !c.fresh ? (last?.total ?? c.q[11]) + "/27" : "—"}
-          </small>
-        </div>
-      )}
-      <div className="focus">
-        <small>{c.notes.length ? "Última evolución" : "Para retomar"}</small>
-        <p>{c.notes[0]?.body || c.clinical?.next || c.plan}</p>
+        ) : draft ? (
+          <span className="badge attention">Borrador en curso</span>
+        ) : null}
       </div>
-      <div className="row">
-        <button className="link" onClick={() => go(c)}>
-          Abrir ficha →
-        </button>
-        <button onClick={() => go(c, true)}>
-          {c.draft ? "Continuar nota" : "＋ Nota"}
-        </button>
+      {!c.archived && (
+        <>
+          <div className="patientSession">
+            <div>
+              <small>Próxima sesión</small>
+              <b>{next ? labelTime(next.start) : "Sin agendar"}</b>
+            </div>
+            {demo && (
+              <div>
+                <small>PHQ-9</small>
+                <b>
+                  {last || !c.fresh ? (last?.total ?? c.q[11]) + "/27" : "—"}
+                </b>
+              </div>
+            )}
+          </div>
+          {c.loaded ? (
+            <div className="focus">
+              <small>
+                {c.notes.length ? "Última evolución" : "Para retomar"}
+              </small>
+              <p>{preview || "Sin anotaciones todavía."}</p>
+            </div>
+          ) : (
+            <div className="focus">
+              <small>Historia clínica</small>
+              <p>
+                {c.hasNotes
+                  ? "Con evoluciones registradas"
+                  : "Sin evoluciones registradas"}
+              </p>
+            </div>
+          )}
+        </>
+      )}
+      <div className="patientActions">
+        {c.archived ? (
+          <ActionButton onClick={() => archive(c)}>
+            Reactivar ficha
+          </ActionButton>
+        ) : (
+          <>
+            <button className="link" onClick={() => go(c)}>
+              Abrir ficha →
+            </button>
+            <button onClick={() => go(c, true)}>
+              {draft ? "Continuar nota" : "＋ Nota"}
+            </button>
+          </>
+        )}
       </div>
     </section>
   );
@@ -98,39 +225,49 @@ export function Directory() {
   const { demo, cases, onDay, open, query, search, compact, toggle } =
       usePanel(),
     [group, set] = useState(0);
-  const matching = cases.filter((c) => matchesPatient(c, query)),
-    found = matching.filter((c) => !c.archived),
-    rows = [
-      found,
-      found.filter(pending),
-      found.filter(
-        (c) => c.draft || Object.values(c.buffers ?? {}).some(Boolean),
-      ),
-      matching.filter((c) => c.archived),
-    ];
+  const date = today();
+  const sessions = onDay(date).length;
+  const { rows, result, setPage, retry } = usePatientPage(group);
   return (
-    <>
-      <div className="row">
+    <div className="patientDirectory">
+      <div className="directoryHeading">
         <div>
           <h1>Mis pacientes</h1>
-          <p>
-            {dayName(today(), true)} · {onDay(today()).length} consultas hoy
-            {demo && " · " + cases.filter(pending).length + " por revisar"}
-          </p>
+          <small>
+            {dayName(date, true)} · {sessions}{" "}
+            {sessions === 1 ? "consulta hoy" : "consultas hoy"}
+          </small>
         </div>
-        <input
-          id="lookup"
-          type="search"
-          aria-label="Buscar paciente"
-          placeholder="Buscar por nombre o código"
-          value={query}
-          onChange={(e) => search(e.target.value)}
-        />
         <button className="primary" onClick={() => open("create")}>
           ＋ Nuevo paciente
         </button>
       </div>
       <div className="directoryTools">
+        <div className="patientSearch">
+          <svg
+            aria-hidden="true"
+            width="18"
+            height="18"
+            viewBox="0 0 20 20"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            fill="none"
+          >
+            <circle cx="8" cy="8" r="6" />
+            <path d="m13 13 5 5" />
+          </svg>
+          <input
+            id="lookup"
+            type="search"
+            aria-label="Buscar paciente"
+            placeholder="Buscar por nombre o código"
+            value={query}
+            onChange={(e) => {
+              setPage(1);
+              search(e.target.value);
+            }}
+          />
+        </div>
         <div
           className="row"
           id="filters"
@@ -148,9 +285,13 @@ export function Directory() {
                 key={i}
                 id={"filter" + i}
                 aria-pressed={group === i}
-                onClick={() => set(i)}
+                onClick={() => {
+                  setPage(1);
+                  set(i);
+                }}
               >
-                {label} <span id={"count" + i}>{rows[i].length}</span>
+                {label}{" "}
+                <span id={"count" + i}>{result?.counts?.[i] ?? "…"}</span>
               </button>
             ),
           )}
@@ -184,14 +325,19 @@ export function Directory() {
           </button>
         </div>
       </div>
-      <div id="cards" className={compact ? "compact" : ""}>
-        {!cases.length ? (
+      <PageControls result={result} setPage={setPage} />
+      <div aria-busy={!result} id="cards" className={compact ? "compact" : ""}>
+        {!result ? (
+          <span role="status">Cargando pacientes…</span>
+        ) : result.error ? (
+          <button onClick={() => retry((n) => n + 1)}>Reintentar carga</button>
+        ) : !cases.length ? (
           <section className="emptyPatients">
             <h2 role="status">Todavía no hay pacientes</h2>
             <p>Elegí «Nuevo paciente» para crear la primera ficha.</p>
           </section>
-        ) : rows[group].length ? (
-          rows[group].map((c) => <Card key={c.id} c={c} />)
+        ) : rows.length ? (
+          rows.map((c) => <Card key={c.id} c={c} />)
         ) : (
           <section className="emptyPatients">
             <h2 role="status">Sin coincidencias</h2>
@@ -199,6 +345,7 @@ export function Directory() {
             <button
               className="link"
               onClick={() => {
+                setPage(1);
                 set(0);
                 search("");
                 document.getElementById("lookup").focus();
@@ -209,6 +356,6 @@ export function Directory() {
           </section>
         )}
       </div>
-    </>
+    </div>
   );
 }

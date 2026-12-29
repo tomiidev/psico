@@ -1,12 +1,26 @@
+import {
+  invitation,
+  displayState,
+  sendSingle,
+  deliverClaim,
+  reserveDue,
+  runSchedule,
+} from "../../application/delivery.mjs";
+import { clinicalWrite } from "./audit.mjs";
+import { sendRegistration } from "../mail/resend.mjs";
+import { requireWorkspace, workspace, validScope } from "./workspace.mjs";
 import { randomUUID, createHmac } from "node:crypto";
-import routineRules from "../../domain/routine.cjs";
+import {
+  openStates,
+  respond,
+  savePlan,
+  reviewResponses,
+} from "../../application/survey.mjs";
 import qr from "qrcode";
-import rules from "../../domain/followup.cjs";
 import { atomic, origin } from "./cloud.mjs";
 import { cancel } from "./charts.mjs";
 import { hashToken } from "./responses.mjs";
 
-const day = 86400000;
 function live() {
   if (process.env.PULSO_SEND !== "yes") return false;
   if (
@@ -22,19 +36,9 @@ const token = (row) =>
     .update(row.nonce)
     .digest("base64url");
 const link = (row) => origin() + "/encuesta#" + token(row);
-const active = { state: { $in: ["Pendiente", "Enviando", "Verificar envío"] } };
+const active = { state: { $in: openStates } };
 async function issue(db, id, kind, opts, remind = false) {
-  const created = Date.now();
-  const row = {
-    id,
-    kind,
-    nonce: randomUUID(),
-    created,
-    expires: rules.inviteExpiry(kind, created),
-    state:
-      kind === "Email" || kind === "Correo único" ? "Enviando" : "Pendiente",
-  };
-  if (remind) row.remindAt = created + day;
+  const row = invitation(id, kind, randomUUID(), Date.now(), remind);
   row._id = hashToken(token(row));
   const invites = db.collection("web_invites");
   await invites.updateMany(
@@ -45,8 +49,8 @@ async function issue(db, id, kind, opts, remind = false) {
   await invites.insertOne(row, opts);
   return row;
 }
-export async function invite(db, id) {
-  const row = await atomic(db, async (opts) => {
+function reserveInvitation(db, id, route, kind) {
+  return clinicalWrite(db, route, { id }, async (opts) => {
     const claim = await db
       .collection("web_charts")
       .updateOne(
@@ -54,8 +58,12 @@ export async function invite(db, id) {
         { $inc: { serial: 1 } },
         opts,
       );
-    if (claim.matchedCount) return issue(db, id, "QR", opts);
+    if (claim.matchedCount) return issue(db, id, kind, opts);
   });
+}
+export async function invite(db, id) {
+  requireWorkspace(db);
+  const row = await reserveInvitation(db, id, "invite", "QR");
   if (!row) return;
   const url = link(row);
   return {
@@ -66,41 +74,51 @@ export async function invite(db, id) {
 }
 export async function answer(db, key, answers, submit, input) {
   if (typeof key !== "string" || !/^[-\w]{43}$/.test(key)) return 410;
-  const coll = db.collection("web_invites"),
-    query = {
-      tenantId: { $type: "string" },
-      professionalId: { $type: "string" },
-      _id: hashToken(key),
-      expires: { $gt: Date.now() },
-    };
-  if (submit) {
-    const routine = routineRules.scoreRoutine(input);
-    if ((input !== undefined && !routine) || !rules.validAnswers(answers))
-      return 422;
-    const saved = await coll.updateOne(
-      { ...query, ...active },
-      {
-        $set: {
-          state: "Respondido",
-          at: Date.now(),
-          answers,
-          ...(routine && { routine }),
-          total: answers.reduce((a, b) => a + b, 0),
-        },
-        $unset: { remindAt: 1, nonce: 1 },
+  const query = { _id: hashToken(key), expires: { $gt: Date.now() } };
+  const invitation = await db
+    .collection("web_invites")
+    .findOne(query, { projection: { tenantId: 1, professionalId: 1, id: 1 } });
+  if (
+    !invitation ||
+    !validScope(invitation) ||
+    typeof invitation.id !== "string"
+  )
+    return 410;
+  const owner = workspace(db, invitation);
+  const coll = owner.collection("web_invites");
+  query.id = invitation.id;
+  const outcome = await respond(
+    { submit, answers, input },
+    {
+      enabled: owner.enabled,
+      activeChart: () =>
+        owner
+          .collection("web_charts")
+          .findOne(
+            { _id: invitation.id, archived: { $ne: true } },
+            { projection: { _id: 1 } },
+          ),
+      async consume(response) {
+        const saved = await coll.updateOne(
+          { ...query, ...active },
+          { $set: response, $unset: { remindAt: 1, nonce: 1 } },
+        );
+        return saved.modifiedCount;
       },
-    );
-    if (saved.modifiedCount) return 201;
-  }
-  const row = await coll.findOne(query);
-  if (row?.state === "Respondido") return 409;
-  return !submit && active.state.$in.includes(row?.state) ? 200 : 410;
+      state: async () =>
+        (await coll.findOne(query, { projection: { state: 1 } }))?.state,
+    },
+  );
+  return { expired: 410, invalid: 422, saved: 201, used: 409, available: 200 }[
+    outcome
+  ];
 }
-export async function results(db) {
+export async function results(db, patientId) {
+  requireWorkspace(db);
   const out = {};
   for await (const { _id, id, answers, total, at, reviewed, routine } of db
     .collection("web_invites")
-    .find({ state: "Respondido" })
+    .find({ state: "Respondido", ...(patientId ? { id: patientId } : {}) })
     .sort({ at: 1, _id: 1 })) {
     (out[id] ??= []).push({
       key: _id,
@@ -114,24 +132,28 @@ export async function results(db) {
   return out;
 }
 export async function review(db, { id, keys }) {
-  if (
-    !Array.isArray(keys) ||
-    !keys.length ||
-    !keys.every((k) => typeof k === "string" && /^[a-f0-9]{64}$/.test(k))
-  )
-    return;
-  await db.collection("web_invites").updateMany(
-    {
-      id,
-      _id: { $in: keys },
-      state: "Respondido",
-      reviewed: { $exists: false },
-    },
-    { $set: { reviewed: { at: new Date(), by: db.professionalId } } },
-  );
-  return { ok: true };
+  requireWorkspace(db);
+  return clinicalWrite(db, "review", { id }, (opts) => {
+    const coll = db.collection("web_invites");
+    const query = (ids) => ({ id, _id: { $in: ids }, state: "Respondido" });
+    return reviewResponses(keys, {
+      count: async (ids) =>
+        (
+          await coll
+            .find(query(ids), { ...opts, projection: { _id: 1 } })
+            .toArray()
+        ).length,
+      mark: (ids) =>
+        coll.updateMany(
+          { ...query(ids), reviewed: { $exists: false } },
+          { $set: { reviewed: { at: new Date(), by: db.professionalId } } },
+          opts,
+        ),
+    });
+  });
 }
 export async function snapshot(db) {
+  requireWorkspace(db);
   const plans = await db
     .collection("web_charts")
     .find({ plan: { $exists: true } }, { projection: { plan: 1 } })
@@ -143,10 +165,7 @@ export async function snapshot(db) {
     .find({})
     .sort({ created: -1 })) {
     const { id, kind, created, expires, at, total, reminder } = row;
-    let state = row.state;
-    if (state === "Pendiente" && expires <= Date.now()) state = "Sin respuesta";
-    if (state === "Enviando" && created < Date.now() - 120000)
-      state = "Verificar envío";
+    const state = displayState(row, Date.now());
     const url =
       !live() && kind === "Simulación" && state === "Pendiente"
         ? link(row)
@@ -166,68 +185,32 @@ export async function snapshot(db) {
   return { plans, history, live: live() };
 }
 export async function plan(db, data) {
-  if (
-    !rules.validPlan(data, live()) ||
-    (live() && data.active && data.confirmLive !== true)
-  )
-    return;
-  const { id, email, due, period, active, remind } = data;
-  const saved = await atomic(db, async (opts) => {
-    const charts = db.collection("web_charts"),
-      c = await charts.findOne({ _id: id, archived: { $ne: true } }, opts);
-    if (!c) return;
-    if (!active || c.email !== email || c.plan?.live !== +live())
-      await cancel(db, id, opts);
-    if (!remind)
-      await db
-        .collection("web_invites")
-        .updateMany({ id }, { $unset: { remindAt: 1 } }, opts);
-    await charts.updateOne(
-      { _id: id },
-      {
-        $set: {
-          email,
-          plan: {
-            id,
-            due,
-            period,
-            active: +active,
-            remind: +remind,
-            live: +live(),
-          },
-        },
-      },
-      opts,
-    );
-    return { ok: true };
+  requireWorkspace(db);
+  const charts = db.collection("web_charts");
+  return savePlan(data, live(), {
+    transaction: (work) =>
+      clinicalWrite(db, "plan", { id: data.id }, (opts) =>
+        work({
+          activeChart: (id) =>
+            charts.findOne({ _id: id, archived: { $ne: true } }, opts),
+          cancel: (id) => cancel(db, id, opts),
+          clearReminders: (id) =>
+            db
+              .collection("web_invites")
+              .updateMany({ id }, { $unset: { remindAt: 1 } }, opts),
+          save: (id, email, plan) =>
+            charts.updateOne({ _id: id }, { $set: { email, plan } }, opts),
+        }),
+      ),
+    dispatch: (id) => dispatch(db, id),
   });
-  if (saved && active && due <= Date.now()) await dispatch(db, id);
-  return saved;
 }
-export async function sendOnce(db, { id, email, confirmLive }) {
-  if (!live() || confirmLive !== true || !rules.validEmail(email)) return;
-  const row = await atomic(db, async (opts) => {
-    const claim = await db
-      .collection("web_charts")
-      .updateOne(
-        { _id: id, archived: { $ne: true } },
-        { $inc: { serial: 1 } },
-        opts,
-      );
-    if (claim.matchedCount) return issue(db, id, "Correo único", opts);
+export async function sendOnce(db, data) {
+  requireWorkspace(db);
+  return sendSingle(data, live(), {
+    reserve: (id) => reserveInvitation(db, id, "once", "Correo único"),
+    deliver: (row, email) => deliver(db, row, false, email),
   });
-  if (row) return deliver(db, row, false, email);
-}
-function rejection(status, message) {
-  if (status === 429)
-    return "Revisá la cuota y el límite de solicitudes de Resend.";
-  if (status === 401 || /api key/i.test(message))
-    return "Revisá RESEND_API_KEY y sus permisos de envío.";
-  if (/testing emails|your own email/i.test(message))
-    return "El remitente de prueba solo permite enviar a la dirección de la cuenta de Resend.";
-  if (/domain|from|sender/i.test(message))
-    return "Revisá SMTP_FROM y la verificación del dominio en Resend.";
-  return "Consultá el último POST /emails en los registros de Resend.";
 }
 async function deliver(db, row, again = false, recipient) {
   const coll = db.collection("web_invites");
@@ -237,107 +220,121 @@ async function deliver(db, row, again = false, recipient) {
     [field]: "Enviando",
     ...(again ? { state: "Pendiente" } : {}),
   };
-  const patient = await db.collection("web_charts").findOne({
-    _id: row.id,
-    ...(recipient ? {} : { "plan.active": 1, "plan.live": 1 }),
-    archived: { $ne: true },
-  });
-  if (!patient || !(await coll.findOne(filter))) return { state: "Cancelado" };
-  let state = "Verificar envío";
-  let reason;
-  try {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      signal: AbortSignal.timeout(8000),
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer " + process.env.RESEND_API_KEY,
-        "Idempotency-Key": row.nonce + "-" + field,
-      },
-      body: JSON.stringify({
-        from: process.env.SMTP_FROM,
-        to: [recipient ?? patient.email],
-        subject: again
-          ? "Recordatorio de tu registro"
-          : "Tu registro está disponible",
-        text:
-          "Podés completar tu registro desde este enlace personal de un solo uso. No lo compartas.\n\n" +
-          link(row) +
-          "\n\nDisponible hasta " +
-          new Date(row.expires).toLocaleString("es-UY", {
-            timeZone: "America/Montevideo",
-          }) +
-          " (Uruguay). Si no esperabas este mensaje, ignoralo.",
-      }),
-    });
-    if (res.ok) state = again ? "Enviado" : "Pendiente";
-    else if (res.status < 500) {
-      state = "Error de envío";
-      const body = await res.json().catch(() => null);
-      reason = `Resend (${res.status}). ${rejection(res.status, body?.message)}`;
-    }
-  } catch {
-    /* No reenviar ante una entrega incierta. */
-  }
-  await coll.updateOne(filter, { $set: { [field]: state } });
-  return { state, reason };
+  return deliverClaim(
+    {
+      recipient,
+      again,
+      url: link(row),
+      key: row.nonce + "-" + field,
+      expires: row.expires,
+    },
+    {
+      patient: () =>
+        db.collection("web_charts").findOne(
+          {
+            _id: row.id,
+            ...(recipient ? {} : { "plan.active": 1, "plan.live": 1 }),
+            archived: { $ne: true },
+          },
+          { projection: { email: 1 } },
+        ),
+      pending: () => coll.findOne(filter),
+      enabled: db.enabled,
+      send: sendRegistration,
+      settle: (state) =>
+        coll.updateOne(filter, {
+          $set: { [field]: state },
+          $unset: again
+            ? { reminderStarted: 1 }
+            : state === "Cancelado"
+              ? { remindAt: 1 }
+              : {},
+        }),
+    },
+  );
 }
+
 async function dispatch(db, id) {
-  const row = await atomic(db, async (opts) => {
+  const real = live();
+  const row = await atomic(db, (opts) => {
     const charts = db.collection("web_charts");
-    const now = Date.now();
-    const c = await charts.findOne(
-      {
-        _id: id,
-        archived: { $ne: true },
-        "plan.active": 1,
-        "plan.live": +live(),
-        "plan.due": { $lte: now },
+    return reserveDue(id, Date.now(), real, {
+      async due(id, now, real) {
+        const c = await charts.findOne(
+          {
+            _id: id,
+            archived: { $ne: true },
+            "plan.active": 1,
+            "plan.live": +real,
+            "plan.due": { $lte: now },
+          },
+          opts,
+        );
+        return c?.plan;
       },
-      opts,
-    );
-    if (!c) return;
-    const { period, due, remind } = c.plan,
-      step = period * day;
-    await charts.updateOne(
-      { _id: id },
-      {
-        $set: { "plan.due": due + (Math.floor((now - due) / step) + 1) * step },
-      },
-      opts,
-    );
-    return issue(db, id, live() ? "Email" : "Simulación", opts, remind);
+      advance: (id, due) =>
+        charts.updateOne({ _id: id }, { $set: { "plan.due": due } }, opts),
+      issue: (id, kind, remind) => issue(db, id, kind, opts, remind),
+    });
   });
-  if (row && live()) await deliver(db, row);
+  if (row && real) await deliver(db, row);
 }
+
 export async function tick(db) {
-  const now = Date.now();
-  for await (const c of db
-    .collection("web_charts")
-    .find(
-      { "plan.active": 1, "plan.live": +live(), "plan.due": { $lte: now } },
-      { projection: { _id: 1 } },
-    )
-    .sort({ "plan.due": 1 })
-    .limit(10))
-    await dispatch(db, c._id);
+  requireWorkspace(db);
   const invites = db.collection("web_invites");
-  for (let i = 0; i < 10; i++) {
-    const row = await invites.findOneAndUpdate(
-      {
-        kind: live() ? "Email" : "Simulación",
-        state: "Pendiente",
-        remindAt: { $lte: now },
-        expires: { $gt: now },
+  return runSchedule(
+    {
+      enabled: db.enabled,
+      async reconcile(cutoff) {
+        await invites.updateMany(
+          { state: "Enviando", created: { $lt: cutoff } },
+          { $set: { state: "Verificar envío" } },
+        );
+        await invites.updateMany(
+          {
+            reminder: "Enviando",
+            $or: [
+              { reminderStarted: { $lt: cutoff } },
+              { reminderStarted: { $exists: false } },
+            ],
+          },
+          {
+            $set: { reminder: "Verificar envío" },
+            $unset: { reminderStarted: 1 },
+          },
+        );
       },
-      {
-        $unset: { remindAt: 1 },
-        $set: { reminder: live() ? "Enviando" : "Enviado" },
-      },
-      { returnDocument: "after" },
-    );
-    if (!row) break;
-    if (live()) await deliver(db, row, true);
-  }
-  return { ok: true };
+      dueIds: (now, real) =>
+        db
+          .collection("web_charts")
+          .find(
+            { "plan.active": 1, "plan.live": +real, "plan.due": { $lte: now } },
+            { projection: { _id: 1 } },
+          )
+          .sort({ "plan.due": 1 })
+          .limit(10)
+          .map((c) => c._id),
+      dispatch: (id) => dispatch(db, id),
+      claimReminder: (now, real) =>
+        invites.findOneAndUpdate(
+          {
+            kind: real ? "Email" : "Simulación",
+            state: "Pendiente",
+            remindAt: { $lte: now },
+            expires: { $gt: now },
+          },
+          {
+            $unset: { remindAt: 1 },
+            $set: real
+              ? { reminder: "Enviando", reminderStarted: now }
+              : { reminder: "Enviado" },
+          },
+          { returnDocument: "after" },
+        ),
+      remind: (row) => deliver(db, row, true),
+    },
+    Date.now(),
+    live(),
+  );
 }

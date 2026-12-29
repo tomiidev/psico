@@ -31,6 +31,11 @@ try {
       { $set: { active: false } },
     );
     if (!result.matchedCount) throw Error("Usuario activo inexistente");
+    const member = await members.findOne(
+      { _id: username },
+      { projection: { professionalId: 1 } },
+    );
+    await db.collection("web_auth").deleteOne({ _id: member.professionalId });
     console.log("Acceso desactivado");
   } else {
     const owner = action === "create";

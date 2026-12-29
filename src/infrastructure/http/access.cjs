@@ -101,11 +101,15 @@ function showLogin(res, status = 200, demo = false) {
 }
 function loginPage(status, demo = false) {
   const message =
-    status === 429
-      ? "Esperá un minuto antes de volver a intentar."
-      : status === 401
-        ? "No se pudo iniciar sesión. Revisá el usuario y la contraseña."
-        : "";
+    status === 503
+      ? "El servicio no está disponible. Pedile al administrador que revise la configuración y la migración de la base de datos."
+      : status === 400 || status === 403
+        ? "No se pudo procesar el ingreso. Volvé a abrir la página desde la dirección oficial de Pulso."
+        : status === 429
+          ? "Esperá un minuto antes de volver a intentar."
+          : status === 401
+            ? "No se pudo iniciar sesión. Revisá el usuario y la contraseña."
+            : "";
   const headers = {
     "Content-Type": "text/html; charset=utf-8",
     "Content-Security-Policy":

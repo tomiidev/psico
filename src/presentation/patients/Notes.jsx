@@ -159,6 +159,10 @@ export function Editor() {
     [busy, lock] = useState(false),
     [warning, warn] = useState(""),
     ref = useRef();
+  const events = p.noteFields?.events ?? [
+    p.noteFields?.first ?? "",
+    p.noteFields?.last ?? "",
+  ];
   function draft(value, field = "body") {
     const noteFields = { ...p.noteFields, body: p.draft, [field]: value };
     update(p.id, { draft: noteFields.body, noteFields });
@@ -166,10 +170,10 @@ export function Editor() {
   }
   async function save(e) {
     e.preventDefault();
-    const { first, last, noteDay } = e.currentTarget.elements;
+    const { noteDay } = e.currentTarget.elements;
     let note;
     try {
-      note = prepareNote(p.draft, first.value, last.value, noteDay.value);
+      note = prepareNote(p.draft, events, noteDay.value);
     } catch (e) {
       return warn(e.message);
     }
@@ -231,25 +235,54 @@ export function Editor() {
             />
           </label>
           <details
-            open={tab === 4 || !!p.noteFields?.first || !!p.noteFields?.last}
+            open={tab === 4 || events.length > 2 || events.some(Boolean)}
           >
             <summary>Agregar secuencia al mapa (opcional)</summary>
-            <input
-              id="first"
-              value={p.noteFields?.first ?? ""}
-              onChange={(e) => draft(e.target.value, "first")}
+            {events.map((value, i) => (
+              <div className="row" key={i}>
+                <input
+                  id={i === 0 ? "first" : i === 1 ? "last" : "event-" + i}
+                  aria-label={"Evento " + (i + 1)}
+                  value={value}
+                  onChange={(e) =>
+                    draft(events.with(i, e.target.value), "events")
+                  }
+                  disabled={busy}
+                  maxLength={300}
+                  placeholder={
+                    i === 0
+                      ? "Qué ocurrió primero"
+                      : i === 1
+                        ? "Qué ocurrió después"
+                        : "Evento " + (i + 1)
+                  }
+                />
+                {events.length > 2 && (
+                  <button
+                    type="button"
+                    className="link"
+                    disabled={busy}
+                    aria-label={"Quitar evento " + (i + 1)}
+                    onClick={() =>
+                      draft(
+                        events.filter((_, j) => j !== i),
+                        "events",
+                      )
+                    }
+                  >
+                    Quitar
+                  </button>
+                )}
+              </div>
+            ))}
+            <button
+              type="button"
+              className="link"
               disabled={busy}
-              maxLength={300}
-              placeholder="Qué ocurrió primero"
-            />
-            <input
-              id="last"
-              value={p.noteFields?.last ?? ""}
-              onChange={(e) => draft(e.target.value, "last")}
-              disabled={busy}
-              maxLength={300}
-              placeholder="Qué ocurrió después"
-            />
+              onClick={() => draft([...events, ""], "events")}
+            >
+              ＋ Agregar evento
+            </button>
           </details>
           <p id="warn" role="alert">
             {warning ||

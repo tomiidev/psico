@@ -1,4 +1,7 @@
-import { workspace, primary } from "../../infrastructure/mongodb/workspace.mjs";
+import {summarizeResults} from "../../application/resultSummary.mjs";
+import { audit } from "../../infrastructure/mongodb/audit.mjs";
+import { listTeam } from "../../infrastructure/mongodb/team.mjs";
+import { workspace } from "../../infrastructure/mongodb/workspace.mjs";
 import access from "../../infrastructure/http/access.cjs";
 import {
   cloud,
@@ -7,10 +10,14 @@ import {
   connect,
   sessionFor,
   signIn,
+  signOut,
   limit,
 } from "../../infrastructure/mongodb/cloud.mjs";
 import {
-  profiles,
+  directory,
+  readProfile,
+  contact,
+  attachment,
   update,
   calendar,
 } from "../../infrastructure/mongodb/charts.mjs";
@@ -22,9 +29,8 @@ import {
   plan,
   snapshot,
   review,
-  tick,
 } from "../../infrastructure/mongodb/delivery.mjs";
-import { hashToken } from "../../infrastructure/mongodb/responses.mjs";
+import { cron } from "../../infrastructure/mongodb/cron.mjs";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -67,32 +73,12 @@ async function dispatch(req, path) {
       req.headers.get("authorization") !== "Bearer " + process.env.CRON_SECRET
     )
       return fail(401);
-    const root = await connect();
-    const paused = new Set(
-      await root
-        .collection("web_tenants")
-        .distinct("_id", { status: "suspended" }),
-    );
-    if (!paused.has(primary.tenantId)) await tick(workspace(root, primary));
-    for await (const member of root
-      .collection("web_members")
-      .find(
-        { active: true },
-        { projection: { tenantId: 1, professionalId: 1 } },
-      ))
-      if (!paused.has(member.tenantId)) await tick(workspace(root, member));
-    return json({ ok: true });
+    return json(await cron(await connect()));
   }
   const root = await connect();
   const token = req.cookies.get("pulso_session")?.value;
   if (post && path === "logout") {
-    if (token)
-      await root
-        .collection("web_auth")
-        .updateOne(
-          { digest: hashToken(token) },
-          { $unset: { digest: 1, expires: 1 } },
-        );
+    if (token) await signOut(root, token);
     return redirect("/login");
   }
   const type = req.headers.get("content-type")?.split(";")[0];
@@ -129,30 +115,19 @@ async function dispatch(req, path) {
   const expected = req.headers.get("x-pulso-professional");
   if (!session || (expected && expected !== session.professionalId))
     return fail(401);
-  if (!post && path === "team") {
-    if (session.role !== "owner") return fail(403);
-    const members = await root
-      .collection("web_members")
-      .find(
-        { tenantId: session.tenantId, active: true },
-        { projection: { professionalId: 1, role: 1 } },
-      )
-      .toArray();
-    if (session.tenantId === primary.tenantId)
-      members.unshift({
-        _id: session.username,
-        professionalId: primary.professionalId,
-        role: primary.role,
-      });
-    return json(members);
-  }
   const db = workspace(root, session);
+  if (!post && path === "team") {
+    const members = await listTeam(root, session);
+    return members ? json(members) : fail(403);
+  }
+
   const data = post ? await req.json() : null;
   if (post && (!data || typeof data !== "object" || Array.isArray(data)))
     return fail(400);
   const id = data?.id;
   if (
     post &&
+    !(path === "profiles" && id === undefined) &&
     !(path === "profile" && data.action === "create") &&
     (typeof id !== "string" || !/^PAC-[A-Z0-9]+$/.test(id))
   )
@@ -160,9 +135,7 @@ async function dispatch(req, path) {
   const file = !post && /^file\/(PAC-[A-Z0-9]+)\/(\d+)$/.exec(path);
   let out;
   if (file) {
-    const doc = await db
-      .collection("web_files")
-      .findOne({ _id: file[1] + ":" + file[2] });
+    const doc = await attachment(db, file[1], file[2]);
     if (!doc) return fail(404);
     out = new Response(doc.content.buffer, {
       headers: {
@@ -175,20 +148,19 @@ async function dispatch(req, path) {
     const actions = post
       ? {
           profile: () => update(db, data),
+          profiles: () => readProfile(db, data),
+          results: () => results(db,id),
           calendar: () => calendar(db, data),
           invite: () => invite(db, id),
           once: () => sendOnce(db, data),
           plan: () => plan(db, data),
           review: () => review(db, data),
-          contact: async () => {
-            const c = await db.collection("web_charts").findOne({ _id: id });
-            return c && { email: c.email };
-          },
+          contact: () => contact(db, id),
         }
       : {
-          profiles: () => profiles(db),
+          profiles: () => directory(db),
           calendar: () => calendar(db),
-          results: () => results(db),
+          results: async () => summarizeResults(await results(db)),
           tracking: () => snapshot(db),
         };
     if (!Object.hasOwn(actions, path)) return fail(404);
@@ -196,39 +168,21 @@ async function dispatch(req, path) {
     if (!result) return fail(422);
     out = json(result);
   }
-  if (post || file || path === "profiles")
-    await db.collection("web_audit").insertOne({
-      at: new Date(),
-      actor: session.professionalId,
-      route: file ? "file" : path,
-      id: file ? file[1] : data?.action === "create" ? undefined : id,
-      action: [
-        "create",
-        "note",
-        "correct",
-        "document",
-        "draft",
-        "archive",
-        "reactivate",
-        "personal",
-        "clinical",
-        "cancel",
-        "move",
-        "restore",
-      ].includes(data?.action)
-        ? data.action
-        : null,
-    });
+
+  if (!post || path === "contact" || path === "profiles" || path === "results")
+    await audit(db, file ? "file" : path, file ? file[1] : id);
   out.headers.set("X-Session-Expires", String(session.expires));
   return out;
 }
 async function handle(req, { params }) {
   let res;
+  const path = (await params).path.join("/");
   try {
-    res = await dispatch(req, (await params).path.join("/"));
+    res = await dispatch(req, path);
   } catch (error) {
     res = fail(error instanceof SyntaxError ? 400 : 503);
   }
+  if (path === "login" && res.status >= 400) res = login(res.status);
   res.headers.set("Cache-Control", "private, no-store");
   res.headers.set("X-Frame-Options", "DENY");
   res.headers.set("X-Content-Type-Options", "nosniff");

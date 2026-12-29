@@ -1,4 +1,5 @@
-import { primary, workspace } from "./workspace.mjs";
+import { authenticate, resolveSession } from "../../application/session.mjs";
+import { primary, workspace, enabled } from "./workspace.mjs";
 import { MongoClient } from "mongodb";
 import { randomBytes } from "node:crypto";
 import access from "../http/access.cjs";
@@ -97,19 +98,20 @@ export function initialAccount() {
     Buffer.from(process.env.PULSO_ACCOUNT, "base64url").toString(),
   );
 }
-export async function suspended(db, tenantId) {
-  return !!(await db
-    .collection("web_tenants")
-    .findOne(
-      { _id: tenantId, status: "suspended" },
-      { projection: { _id: 1 } },
-    ));
-}
 async function identity(db, username) {
   const account = initialAccount();
   if (username === (account.username ?? "profesional"))
     return { ...primary, account };
-  return db.collection("web_members").findOne({ _id: username, active: true });
+  const member = await db.collection("web_members").findOne({
+    _id: username,
+    active: true,
+    role: { $in: ["owner", "clinician"] },
+  });
+  return member &&
+    member.professionalId !== primary.professionalId &&
+    member.account?.username === username
+    ? member
+    : null;
 }
 function fingerprint({ account, tenantId, professionalId, role }) {
   return hashToken(JSON.stringify([account, tenantId, professionalId, role]));
@@ -120,58 +122,69 @@ export async function sessionFor(db, token) {
     digest: hashToken(token),
     expires: { $gt: Date.now() },
   });
-  if (!row?.username) return null;
-  const member = await identity(db, row.username);
-  if (
-    !member ||
-    (await suspended(db, member.tenantId)) ||
-    member.professionalId !== row._id ||
-    fingerprint(member) !== row.account
-  )
-    return null;
-  const { tenantId, professionalId, role } = member;
-  return {
-    username: row.username,
-    tenantId,
-    professionalId,
-    role,
-    expires: row.expires,
-  };
+  return resolveSession(
+    row && {
+      username: row.username,
+      professionalId: row._id,
+      account: row.account,
+      expires: row.expires,
+    },
+    {
+      identity: (username) => identity(db, username),
+      enabled: (member) => enabled(db, member),
+      fingerprint,
+    },
+  );
 }
 export async function signIn(db, form) {
-  const username = String(form.get("username") ?? "")
-    .trim()
-    .toLowerCase();
-  if (!/^[a-z0-9._@-]{1,80}$/.test(username)) return { status: 401 };
-  if (!(await limit(db, "login:" + username, 5))) return { status: 429 };
-  const member = await identity(db, username);
-  if (
-    !(await access.verify(member?.account ?? initialAccount(), form)) ||
-    !member ||
-    (await suspended(db, member.tenantId))
-  )
-    return { status: 401 };
-  const scoped = workspace(db, member);
-  await scoped
-    .collection("web_agenda")
-    .updateOne(
-      { _id: scoped.agendaId },
-      { $setOnInsert: { version: 1, rows: [], next: 1 } },
-      { upsert: true },
-    );
-  const token = randomBytes(32).toString("base64url");
-  await db.collection("web_auth").updateOne(
-    { _id: member.professionalId },
+  const result = await authenticate(
+    { username: form.get("username"), password: form.get("password") },
     {
-      $setOnInsert: { step: 0 },
-      $set: {
-        username,
-        account: fingerprint(member),
-        digest: hashToken(token),
-        expires: Date.now() + access.lifetime,
+      allow: (name) => limit(db, "login:" + name, 5),
+      identity: (name) => identity(db, name),
+      verify: (account) => access.verify(account ?? initialAccount(), form),
+      enabled: (member) => enabled(db, member),
+      async ensureAgenda(member) {
+        const scoped = workspace(db, member);
+        await scoped
+          .collection("web_agenda")
+          .updateOne(
+            { _id: scoped.agendaId },
+            { $setOnInsert: { version: 1, rows: [], next: 1 } },
+            { upsert: true },
+          );
+      },
+      async issue(member, username) {
+        const token = randomBytes(32).toString("base64url");
+        await db
+          .collection("web_auth")
+          .updateOne(
+            { _id: member.professionalId },
+            {
+              $setOnInsert: { step: 0 },
+              $set: {
+                username,
+                account: fingerprint(member),
+                digest: hashToken(token),
+                expires: Date.now() + access.lifetime,
+              },
+            },
+            { upsert: true },
+          );
+        return token;
       },
     },
-    { upsert: true },
   );
-  return { token };
+  return result.error
+    ? { status: result.error === "limited" ? 429 : 401 }
+    : result;
+}
+
+export function signOut(root, token) {
+  return root
+    .collection("web_auth")
+    .updateOne(
+      { digest: hashToken(token) },
+      { $unset: { digest: 1, expires: 1 } },
+    );
 }

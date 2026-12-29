@@ -83,7 +83,7 @@ function handler(local, publicURL) {
       if (req.method === "GET") {
         if (local && path === "/calendar")
           return send(200, store.agenda.list());
-        if (local && path === "/profiles") return send(200, store.profiles());
+        if (local && path === "/profiles") return send(200, store.directory());
         const match = local && path.match(/^\/file\/(PAC-[A-Z0-9]+)\/(\d+)$/);
         if (match) {
           const pdf = store.file(match[1], Number(match[2]));
@@ -94,7 +94,11 @@ function handler(local, publicURL) {
           );
           return send(200, pdf, "application/octet-stream");
         }
-        if (local && path === "/results") return send(200, store.results());
+        if (local && path === "/results") {
+          const { summarizeResults } =
+            await import("../../application/resultSummary.mjs");
+          return send(200, summarizeResults(store.results()));
+        }
         if (local && path === "/tracking") return send(200, store.snapshot());
         if (local && path === "/health")
           return send(200, {
@@ -121,13 +125,61 @@ function handler(local, publicURL) {
       req.setEncoding("utf8");
       for await (const chunk of req) {
         body += chunk;
-        if (body.length > (local && path === "/profile" ? 7500000 : 1024))
+        if (
+          body.length >
+          (local && path === "/profile"
+            ? 7500000
+            : local && path === "/profiles"
+              ? 65536
+              : 1024)
+        )
           return send(413, {});
       }
       const data = JSON.parse(body),
         { id, token, answers } = data;
-      const known =
+      const knownPatient =
         local && typeof id === "string" && (ids.has(id) || store.known(id));
+      if (knownPatient && path === "/results")
+        return send(200, store.results(id));
+      if (local && path === "/profiles") {
+        if (data.duplicates)
+          return send(200, store.duplicates(data.duplicates, id));
+        if (id !== undefined) {
+          if (!knownPatient) return send(404, {});
+          const fixture =
+            demo &&
+            require("../demo/fixtures.cjs").cases.find((c) => c.id === id);
+          req.auditId = id;
+          return send(200, { ...fixture, ...store.profiles(id)[id] });
+        }
+        if (typeof data.query !== "string") return send(422, {});
+        const { sidebarPage } = await import("../../application/sidebar.mjs");
+        const rows = new Map();
+        if (demo) {
+          const { directory } = await import("../demo/directory.mjs");
+          for (const id of ids) rows.set(id, { id, name: directory[id] });
+        }
+        const directoryRequest = Number.isInteger(data.group);
+        for (const row of directoryRequest
+          ? Object.values(store.directory())
+          : store.sidebarRows())
+          rows.set(row.id, {
+            ...row,
+            name: row.name || rows.get(row.id)?.name,
+          });
+        if (demo && directoryRequest && Array.isArray(data.drafts)) {
+          for (const id of data.drafts) {
+            const row = rows.get(id);
+            if (row) row.hasNoteDraft = true;
+          }
+        }
+        // Demo reviews live only in the current browser session.
+        const pending = new Set(
+          demo && Array.isArray(data.pending) ? data.pending : [],
+        );
+        return send(200, sidebarPage([...rows.values()], data, pending));
+      }
+      const known = knownPatient;
       req.auditAction = data.action;
       if (known) req.auditId = id;
       if (known && path === "/calendar") {
@@ -141,8 +193,8 @@ function handler(local, publicURL) {
         if (result?.id) req.auditId = result.id;
         return result ? send(200, result) : send(422, {});
       }
-      if (local && known && path === "/contact")
-        return send(200, { email: store.contact(id) });
+      if (local && path === "/contact")
+        return known ? send(200, { email: store.contact(id) }) : send(400, {});
       if (local && known && path === "/plan") {
         if (!store.plan(data)) return send(422, {});
         schedule();

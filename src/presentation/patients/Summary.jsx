@@ -1,5 +1,5 @@
 import { ActionButton } from "../ActionButton";
-import { Fragment, useRef, useEffect } from "react";
+import { Fragment, useRef, useEffect, useState } from "react";
 import { trajectory, change, pending, fmt } from "../../domain/clinical.mjs";
 import { ymd } from "../../domain/calendar.mjs";
 import { usePanel } from "../panel/context";
@@ -25,8 +25,13 @@ export function Summary() {
       <Widget />
 
       <section className="trajectorySummary">
-        <div className="row">
-          <h2>Trayectoria longitudinal</h2>
+        <div className="trajectoryHeading">
+          <div>
+            <h2>Trayectoria longitudinal</h2>
+            <small>
+              {dateLabel(start)} – {dateLabel(end)}
+            </small>
+          </div>
           <select
             aria-label="Período"
             value={weeks}
@@ -39,37 +44,39 @@ export function Summary() {
             ))}
           </select>
         </div>
-        <small>
-          {dateLabel(start)} – {dateLabel(end)} ·{" "}
-          {simulated ? "Datos simulados" : "Formularios respondidos"}
-        </small>
         {latest ? (
           <>
+            <div className="trajectorySource">
+              <span>
+                {simulated ? "Datos simulados" : "Formularios respondidos"}
+              </span>
+              <span>
+                {data.length} {data.length === 1 ? "registro" : "registros"}
+              </span>
+            </div>
             <div className="legend">
-              <div>
-                <span style={{ color: "#7354bb" }}>
-                  ● PHQ-9 <b>{latest.q ?? "Sin datos"}</b>
-                </span>
-                <small>/ 27</small>
-              </div>
+              <Metric
+                title="PHQ-9"
+                value={latest.q ?? "Sin datos"}
+                scale={latest.q != null && "/ 27"}
+                date={latest.label}
+              />
               {lastRoutine && (
-                <div>
-                  <span style={{ color: "#08796e" }}>
-                    ● Regularidad de rutinas <b>{lastRoutine.regularity}%</b>
-                  </span>
-                  <small>{lastRoutine.label}</small>
-                </div>
+                <Metric
+                  title="Regularidad de rutinas"
+                  value={lastRoutine.regularity + "%"}
+                  date={lastRoutine.label}
+                />
               )}
               {simulated && (
-                <div>
-                  <span style={{ color: "#08796e" }}>
-                    ● Estabilidad interdiaria <b>{fmt(latest.is)}</b>
-                  </span>
-                  <small>/ 1</small>
-                </div>
+                <Metric
+                  title="Estabilidad interdiaria"
+                  value={fmt(latest.is)}
+                  scale={latest.is != null && "/ 1"}
+                  date={latest.label}
+                />
               )}
             </div>
-            <small>Último registro · {latest.label}</small>
             <Chart {...series} regularity={!!lastRoutine} />
             {!simulated && (
               <p>
@@ -134,20 +141,43 @@ export function Summary() {
 function dateLabel(at) {
   return ymd(at).split("-").reverse().join("/");
 }
-function Chart({ data, start, end, simulated, regularity }) {
-  const dual = simulated || regularity;
-  const n = data.length,
-    x = (at) => 48 + (702 * (at - start)) / (end - start),
-    ref = useRef();
-  useEffect(() => {
-    ref.current.scrollLeft = ref.current.scrollWidth;
-  }, [n, start]);
+
+function Metric({ title, value, scale, date }) {
   return (
-    <div className="scroll trajectory" ref={ref}>
+    <div className="trajectoryMetric">
+      <span>{title}</span>
+      <small>{date}</small>
+      <div>
+        <b>{value}</b> {scale && <small>{scale}</small>}
+      </div>
+    </div>
+  );
+}
+
+function Chart({ data, start, end, simulated, regularity }) {
+  const ref = useRef(null);
+  const [width, setWidth] = useState(640);
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) =>
+      setWidth(entry.contentRect.width),
+    );
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, []);
+  const keys = simulated
+    ? ["q", "is"]
+    : regularity
+      ? ["q", "regularity"]
+      : ["q"];
+  const x = (at) => 46 + ((width - 70) * (at - start)) / (end - start);
+  const ticks = Math.max(2, Math.min(6, Math.floor((width - 70) / 70)));
+  const height = keys.length * 144 + 24;
+  return (
+    <div ref={ref} className="trajectory">
       <svg
-        style={{ minWidth: Math.max(560, n * 62) }}
+        width="100%"
+        height={height}
         className="chart"
-        viewBox={dual ? "0 0 800 250" : "0 0 800 140"}
         role="img"
         aria-label={
           simulated
@@ -157,77 +187,74 @@ function Chart({ data, start, end, simulated, regularity }) {
               : "PHQ-9 por fecha de respuesta"
         }
       >
-        {Array.from({ length: 7 }, (_, i) => {
-          const at = start + ((end - start) * i) / 6;
+        {Array.from({ length: ticks + 1 }, (_, i) => {
+          const at = start + ((end - start) * i) / ticks;
           return (
-            <text key={i} x={x(at)} y={dual ? 241 : 128} textAnchor="middle">
+            <text key={i} x={x(at)} y={height - 7} textAnchor="middle">
               {dateLabel(at).slice(0, 5)}
             </text>
           );
         })}
-        {(simulated
-          ? ["q", "is"]
-          : regularity
-            ? ["q", "regularity"]
-            : ["q"]
-        ).map((key, j) => {
-          const color = j ? "#08796e" : "#7354bb",
-            top = 16 + j * 116,
+        {keys.map((key, j) => {
+          const top = 38 + j * 144,
             max = j ? 100 : 27,
-            y = (v) => top + 80 * (1 - v / max);
+            y = (v) => top + 90 * (1 - v / max);
+          const color = j ? "#08796e" : "#7050b5";
+          const format = (v) => (j ? (simulated ? fmt(v) : v + "%") : v);
           return (
             <g key={key}>
+              <text x="0" y={top - 21} style={{ fill: color, fontWeight: 650 }}>
+                {j
+                  ? simulated
+                    ? "Estabilidad interdiaria"
+                    : "Regularidad de rutinas"
+                  : "PHQ-9"}
+              </text>
               {[0, j ? 50 : 15, max].map((v) => (
                 <Fragment key={v}>
                   <path
-                    d={"M45 " + y(v) + "H755"}
-                    stroke="#e7eded"
-                    strokeDasharray="4 4"
+                    d={"M46 " + y(v) + "H" + (width - 24)}
+                    stroke="#dfe6eb"
+                    strokeDasharray={v ? "4 4" : undefined}
                   />
-                  <text x="2" y={y(v) + 4}>
+                  <text x="38" y={y(v) + 4} textAnchor="end">
                     {j ? (simulated ? v / 100 : v + "%") : v}
                   </text>
                 </Fragment>
               ))}
-              {data.map(({ label, at, [key]: v }, i) => {
-                const prev = data[i - 1]?.[key];
+              {data.map((d, i) => {
+                const prev = data[i - 1];
+                if (d[key] == null || prev?.[key] == null) return null;
                 return (
-                  <Fragment key={i}>
-                    {v != null && (
-                      <>
-                        {prev != null && (
-                          <path
-                            d={
-                              "M" +
-                              x(data[i - 1].at) +
-                              " " +
-                              y(prev) +
-                              " L" +
-                              x(at) +
-                              " " +
-                              y(v)
-                            }
-                            stroke={color}
-                            strokeWidth="3"
-                          />
-                        )}
-                        <circle
-                          cx={x(at)}
-                          cy={y(v)}
-                          r="4.5"
-                          fill={simulated ? "white" : color}
-                          stroke={color}
-                          strokeWidth="3"
-                        >
-                          <title>
-                            {label} · {j ? (simulated ? fmt(v) : v + "%") : v}
-                          </title>
-                        </circle>
-                      </>
-                    )}
-                  </Fragment>
+                  <line
+                    key={i}
+                    x1={x(prev.at)}
+                    y1={y(prev[key])}
+                    x2={x(d.at)}
+                    y2={y(d[key])}
+                    stroke={color}
+                    strokeWidth="2.5"
+                  />
                 );
               })}
+              {data.map(
+                (d, i) =>
+                  d[key] != null && (
+                    <circle
+                      key={i}
+                      cx={x(d.at)}
+                      cy={y(d[key])}
+                      r="4"
+                      fill={simulated ? "white" : color}
+                      stroke={simulated ? color : "white"}
+                      strokeWidth="2"
+                    >
+                      <title>
+                        {d.label} · {format(d[key])}
+                      </title>
+                    </circle>
+                  ),
+              )}
             </g>
           );
         })}

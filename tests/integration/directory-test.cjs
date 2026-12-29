@@ -17,6 +17,13 @@ async function run() {
         errors.push(r.url());
     });
     page.setDefaultTimeout(5000);
+    const details = [];
+    page.on("request", (request) => {
+      if (request.url().endsWith("/profiles") && request.method() === "POST") {
+        const { id } = request.postDataJSON();
+        if (id) details.push(id);
+      }
+    });
     await page.goto(process.env.PULSO_NEXT_TEST);
     const click = (name) =>
       page.getByRole("button", { name, exact: true }).first().click();
@@ -30,15 +37,19 @@ async function run() {
     );
     await click("Lista");
     await page.fill("#lookup", "lucia");
+    await page.locator("#cards.compact .profile").first().waitFor();
     assert.equal(await page.locator("#cards.compact .profile").count(), 1);
+    assert.deepEqual(details, []);
     await click("Lucía Pereira");
     await page.selectOption('[aria-label="Período"]', "12");
     assert.equal(await page.locator("svg.chart circle").count(), 24);
+    assert.deepEqual(details, ["PAC-014"]);
     await click("＋ Nueva nota");
     await page.fill("#body", "Mi borrador");
     await click("Cerrar");
     await click("Pacientes");
     await page.click("#filter2");
+    await page.locator(".profile").first().waitFor();
     assert.equal(await page.locator(".profile").count(), 1);
     await click("Continuar nota");
     assert.equal(await page.inputValue("#body"), "Mi borrador");
@@ -49,11 +60,23 @@ async function run() {
     await click("Marcar revisado");
     await click("Marcar revisado");
     await page.getByText("Sin cambios pendientes.").waitFor();
-    await page.route("**/profiles", (route) =>
-      route.fulfill({
-        json: { "PAC-TEST": { notes: [] }, "PAC-014": { name: null } },
-      }),
-    );
+    await page.route("**/profiles", (route) => {
+      if (route.request().method() === "GET")
+        return route.fulfill({
+          json: { "PAC-TEST": {}, "PAC-014": { name: null } },
+        });
+      const { id, query, group } = route.request().postDataJSON();
+      if (group !== undefined) {
+        const ids = query ? ["PAC-TEST"] : ["PAC-014", "PAC-TEST"];
+        return route.fulfill({
+          json: { ids, page: 1, pages: 1, counts: [ids.length, 0, 0, 0] },
+        });
+      }
+      if (id === "PAC-TEST")
+        return route.fulfill({ json: { notes: [] } });
+      return route.continue();
+    });
+    await page.route("**/results", (route) => route.fulfill({ json: {} }));
     await page.reload();
     await page
       .getByRole("button", { name: "Lucía Pereira", exact: true })

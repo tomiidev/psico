@@ -15,6 +15,17 @@ if (!process.env.PULSO_NEXT_TEST) throw Error("Usar npm run test:panel");
       page.getByRole("button", { name, exact: true }).first().click();
     const field = (name) => page.locator('[name="' + name + '"]');
     await page.goto(process.env.PULSO_NEXT_TEST || "http://127.0.0.1:4883");
+    const lookup = (id) =>
+      page.request.post(process.env.PULSO_NEXT_TEST + "/contact", {
+        data: { id },
+      });
+    const sample = await lookup("PAC-014");
+    assert.equal(sample.status(), 200);
+    assert.deepEqual(await sample.json(), { email: "" });
+    assert.equal(sample.headers()["cache-control"], "no-store");
+    const missing = await lookup("PAC-MISSING");
+    assert.equal(missing.status(), 400);
+    assert.deepEqual(await missing.json(), {});
     await click("＋ Nuevo paciente");
     await field("name").fill("Andrea Prueba");
     await click("Crear y escribir nota");

@@ -91,6 +91,12 @@ test("Next + Mongo: acceso, ficha, agenda, encuesta móvil, revisión y cierre",
     await page.goto(origin);
     await page.waitForURL(origin + "/login");
     const api = page.request;
+    const contact = (id) =>
+      api.post(origin + "/contact", {
+        headers: { Origin: origin },
+        data: { id },
+      });
+    assert.equal((await contact("PAC-MISSING")).status(), 401);
     assert.equal((await api.get(origin + "/profiles")).status(), 401);
     assert.equal((await api.get(origin + "/cron")).status(), 401);
     await page.getByLabel("Contraseña").fill(password);
@@ -115,6 +121,13 @@ test("Next + Mongo: acceso, ficha, agenda, encuesta móvil, revisión y cierre",
       email: "prueba@example.invalid",
     };
     const { id } = await write("profile", body);
+    const response = await contact(id);
+    assert.equal(response.status(), 200);
+    assert.deepEqual(await response.json(), { email: body.email });
+    assert.ok(Number(response.headers()["x-session-expires"]) > Date.now());
+    assert.equal(response.headers()["cache-control"], "private, no-store");
+    assert.equal((await contact("PAC-MISSING")).status(), 422);
+    assert.deepEqual(await write("contact", { id }), { email: body.email });
     assert.equal((await write("profile", body)).id, id);
     const { num } = await write("profile", {
       id,
@@ -421,7 +434,10 @@ async function checkDelivery(env, id, email) {
     const first = JSON.parse(calls[0].opts.body);
     assert.deepEqual(first.to, [email]);
     const key = first.text.match(/encuesta#([\w-]+)/)[1];
-    assert.equal(await answer(db, key, null, false), 200);
+    assert.equal(
+      await answer(client.db(env.MONGODB_DB), key, null, false),
+      200,
+    );
     const invites = db.collection("web_invites");
     await invites.updateOne(
       { id, kind: "Email" },
@@ -431,7 +447,10 @@ async function checkDelivery(env, id, email) {
     assert.equal(calls.length, 2);
     assert.ok(JSON.parse(calls[1].opts.body).text.includes(key));
     await plan(db, { ...data, active: false });
-    assert.equal(await answer(db, key, null, false), 410);
+    assert.equal(
+      await answer(client.db(env.MONGODB_DB), key, null, false),
+      410,
+    );
     await plan(db, { ...data, confirmLive: true });
     assert.ok(await invites.findOne({ id, state: "Error de envío" }));
     const charts = db.collection("web_charts");

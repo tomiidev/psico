@@ -81,71 +81,129 @@ export function PatientAgenda() {
     </section>
   ) : null;
 }
+
+function sessionCount(n) {
+  return n + (n === 1 ? " sesión" : " sesiones");
+}
+
 export function Calendar() {
-  const { day: d, setDay, onDay, open } = usePanel(),
-    monday = d - ((new Date(d).getUTCDay() + 6) % 7) * DAY,
-    rows = onDay(d);
+  const { day: d, setDay, onDay, open } = usePanel();
+  const dayIndex = (new Date(d).getUTCDay() + 6) % 7;
+  const monday = d - dayIndex * DAY;
+  const week = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map(
+    (name, i) => {
+      const date = monday + i * DAY;
+      return { date, name, visits: onDay(date) };
+    },
+  );
+  const rows = week[dayIndex].visits;
+  const total = week.reduce((sum, day) => sum + day.visits.length, 0);
+  const peak = Math.max(1, ...week.map((day) => day.visits.length));
+  const minutes = rows.reduce((sum, row) => sum + row.minutes, 0);
+  const current = today();
+  const book = () => open("booking", { fromDay: true });
   return (
-    <>
-      <div className="row">
+    <div className="agendaView">
+      <div className="agendaHeading">
         <div>
           <h1>Agenda</h1>
-          <p>Hora de Uruguay · {dayName(d, true)}</p>
+          <small>Hora de Uruguay</small>
         </div>
-        <button
-          className="primary"
-          onClick={() => open("booking", { fromDay: true })}
-        >
+        <button className="primary" onClick={book}>
           ＋ Agendar sesión
         </button>
       </div>
-      <section className="planner">
-        <div className="row">
-          <div className="tools">
-            <button onClick={() => setDay(d - 7 * DAY)}>‹</button>
-            <button onClick={() => setDay(today())}>Hoy</button>
-            <button onClick={() => setDay(d + 7 * DAY)}>›</button>
+      <section className="planner" aria-label="Agenda semanal">
+        <div className="agendaHeading">
+          <div>
+            <h2>
+              {dayName(monday)} – {dayName(monday + 6 * DAY)}
+            </h2>
+            <small>{sessionCount(total)} en la semana</small>
           </div>
-          <input
-            aria-label="Ir a fecha"
-            type="date"
-            value={ymd(d)}
-            min="2000-01-01"
-            max="2099-12-31"
-            onChange={(e) => e.target.value && setDay(midnight(e.target.value))}
-          />
+          <div className="agendaNav">
+            <div className="tools">
+              <button
+                aria-label="Semana anterior"
+                onClick={() => setDay(d - 7 * DAY)}
+              >
+                ‹
+              </button>
+              <button onClick={() => setDay(current)}>Hoy</button>
+              <button
+                aria-label="Semana siguiente"
+                onClick={() => setDay(d + 7 * DAY)}
+              >
+                ›
+              </button>
+            </div>
+            <input
+              aria-label="Ir a fecha"
+              type="date"
+              value={ymd(d)}
+              min="2000-01-01"
+              max="2099-12-31"
+              onChange={(e) =>
+                e.target.value && setDay(midnight(e.target.value))
+              }
+            />
+          </div>
         </div>
         <div className="week">
-          {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((name, i) => {
-            const t = monday + i * DAY,
-              n = onDay(t).length;
-            return (
-              <button
-                key={t}
-                onClick={() => setDay(t)}
-                className={
-                  (t === d ? "picked " : "") + (t === today() ? "current" : "")
-                }
-              >
-                <small>{name}</small>
-                <b>{new Date(t).getUTCDate()}</b>
-                <small>
-                  {n ? n + " cita" + (n === 1 ? "" : "s") : "Libre"}
-                </small>
-              </button>
-            );
-          })}
+          {week.map(({ name, date, visits }) => (
+            <button
+              key={date}
+              onClick={() => setDay(date)}
+              aria-label={
+                dayName(date, true) + ", " + sessionCount(visits.length)
+              }
+              aria-pressed={date === d}
+              aria-current={date === current ? "date" : undefined}
+            >
+              <small>{date === current ? "Hoy" : name}</small>
+              <b>{new Date(date).getUTCDate()}</b>
+              <span className="agendaBar" aria-hidden="true">
+                <span style={{ width: (100 * visits.length) / peak + "%" }} />
+              </span>
+              <small>
+                {visits.length ? (
+                  <>
+                    {visits.length}
+                    <span> {visits.length === 1 ? "cita" : "citas"}</span>
+                  </>
+                ) : (
+                  "Libre"
+                )}
+              </small>
+            </button>
+          ))}
         </div>
-        <h2>
-          {rows.length} {rows.length === 1 ? "sesión" : "sesiones"}
-        </h2>
+      </section>
+      <section className="agendaDay" aria-label="Sesiones del día">
+        <div className="agendaHeading" aria-live="polite">
+          <h2>{dayName(d, true)}</h2>
+          <div className="agendaTotals">
+            <b>{sessionCount(rows.length)}</b>
+            {minutes > 0 && (
+              <span>
+                {minutes >= 60 && Math.floor(minutes / 60) + " h "}
+                {minutes % 60 !== 0 && (minutes % 60) + " min"}
+              </span>
+            )}
+          </div>
+        </div>
         {rows.length ? (
           rows.map((r) => <Visit row={r} key={r.num} />)
         ) : (
-          <p>No hay consultas agendadas para este día.</p>
+          <div className="agendaEmpty">
+            <p>No hay consultas agendadas para este día.</p>
+            <button className="link" onClick={book}>
+              Agendar para este día
+            </button>
+          </div>
         )}
       </section>
-    </>
+    </div>
   );
 }
 export function Booking({ row, cancel, fromDay }) {

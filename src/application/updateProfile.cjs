@@ -56,7 +56,7 @@ module.exports = function updateProfile(
           (path !== null &&
             !(
               Array.isArray(path) &&
-              path.length === 2 &&
+              path.length >= 2 &&
               path.every((x) => valid(x, 300) && x.trim())
             ))
         )

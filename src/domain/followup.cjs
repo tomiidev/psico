@@ -28,3 +28,8 @@ exports.validAnswers = (answers) =>
   Array.isArray(answers) &&
   answers.length === 9 &&
   answers.every((n) => Number.isInteger(n) && n >= 0 && n <= 3);
+
+exports.nextDue = (due, period, now) => {
+  const step = period * 86400000;
+  return due + (Math.floor((now - due) / step) + 1) * step;
+};

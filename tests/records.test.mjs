@@ -60,3 +60,38 @@ test("las correcciones conservan versiones por ficha y el archivo respeta las ci
   assert.equal(store.update({ action: "archive", id }), undefined);
   assert.equal(store.profiles()[id].notes[0].original, "Original");
 });
+
+import { prepareNote } from "../src/application/consultation.mjs";
+import {
+  comparePatterns,
+  networkView,
+  sequences,
+} from "../src/domain/relations.mjs";
+
+test("una secuencia conserva el orden, los ciclos y el borrador", (t) => {
+  const store = createStore("", "", {});
+  t.after(() => store.close());
+  const { id } = store.update({
+    action: "create",
+    name: "Prueba",
+    email: "",
+    phone: "",
+    birth: "",
+  });
+  const events = [" A ", "B", "C", "A", "D"];
+  const value = { body: "Nota", events };
+  store.update({ id, action: "draft", kind: "note", value });
+  assert.deepEqual(store.profiles()[id].noteFields.events, events);
+  assert.throws(() => prepareNote("Nota", ["A", "", "C"], ""));
+  assert.equal(prepareNote("Nota", ["", ""], "").path, null);
+  store.update({ id, action: "note", ...prepareNote(value.body, events, "") });
+  const rows = sequences(store.profiles()[id]);
+  assert.deepEqual(rows[0].path, ["A", "B", "C", "A", "D"]);
+  const { groups, counts } = comparePatterns(rows, "", false);
+  const { vertices, links } = networkView(groups, counts);
+  assert.equal(vertices.length, 4);
+  assert.deepEqual(
+    links.map((l) => l.labels.join("")),
+    ["AB", "BC", "CA", "AD"],
+  );
+});

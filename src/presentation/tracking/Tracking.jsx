@@ -3,16 +3,22 @@ import { validationFeedback } from "../formValidation";
 import { toast } from "../Notifications";
 import { useEffect, useState, useRef } from "react";
 import { usePanel, Title } from "../panel/context";
-import { localDate, stamp, ymd } from "../../domain/calendar.mjs";
+import {
+  parseLocalDateTime,
+  localDate,
+  stamp,
+  ymd,
+} from "../../domain/calendar.mjs";
 import { questions, options } from "../../domain/questions.mjs";
 function Evaluation({ record: r, expanded = false }) {
   return (
     <details className="individualEvaluation" open={expanded}>
       <summary>
-        {stamp(r.at)} · {r.total}/27 · Ver respuestas{" "}
+        <span>{stamp(r.at)}</span> <b>{r.total}/27</b>{" "}
         <span className="routineTag">
           {r.routine ? "Rutinas · " + r.routine.score + "%" : "Sin rutinas"}
         </span>
+        <span className="evaluationAction">Ver respuestas</span>
       </summary>
       <h4>Respuestas PHQ-9</h4>
       {r.answers.map((a, j) => (
@@ -26,7 +32,29 @@ function Evaluation({ record: r, expanded = false }) {
 }
 
 function HistoryResponse({ patient, entry }) {
-  const matches = patient?.records?.filter(
+  const { api } = usePanel();
+  const [history, setHistory] = useState(null);
+  const [busy, setBusy] = useState(false);
+  if (patient && !patient.loaded && !history)
+    return (
+      <button
+        className="link"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            setHistory(await api.history(patient.id));
+          } catch {
+            toast.error("No se pudieron cargar las respuestas.");
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        {entry.total}/27 · {stamp(entry.at)} · Ver respuestas
+      </button>
+    );
+  const matches = (history ?? patient?.records)?.filter(
     (r) => r.at === entry.at && r.total === entry.total,
   );
   if (matches?.length === 1) return <Evaluation record={matches[0]} />;
@@ -43,55 +71,78 @@ export function Widget() {
   const plan = tracking.plans.find((x) => x.id === p.id);
   return (
     <section className="survey">
-      <div className="row">
-        <div>
-          <h3>Evaluaciones PHQ-9</h3>
-          <small id="sync">{sync}</small>
-        </div>
-        <button onClick={() => open("invite")}>
-          Nueva evaluación presencial (QR)
+      <div className="surveyHeading">
+        <h3>Evaluaciones PHQ-9</h3>
+        <small id="sync">{sync}</small>
+        <button
+          aria-label="Nueva evaluación presencial (QR)"
+          onClick={() => open("invite")}
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden="true"
+          >
+            <path d="M2 2h4v4H2zM10 2h4v4h-4zM2 10h4v4H2zM9 10h2v2h3v3M9 14h2M13 9h2" />
+          </svg>
+          Nueva evaluación (QR)
         </button>
       </div>
-      <p>
-        <strong>Última evaluación</strong>{" "}
-        {last ? (
-          <>
-            {stamp(last.at)} · <b>{last.total}/27</b>
-          </>
-        ) : (
-          "Sin respuestas registradas"
-        )}
-        <br />
-        <strong>Próximo envío por correo</strong>{" "}
-        {trackingError ? (
-          "Sin conexión"
-        ) : !plan ? (
-          "Sin programación"
-        ) : !plan.active ? (
-          "Pausado"
-        ) : plan.live !== +tracking.live ? (
-          "Reconfirmar modo"
-        ) : (
-          <>
-            {stamp(plan.due)} · Cada {plan.period} días
-            {!tracking.live && " · Simulación"}
-          </>
-        )}
+      <p className="surveyOverview">
+        <span>
+          <small>Última evaluación</small>
+          {last ? (
+            <>
+              <span>{stamp(last.at)}</span>
+              <b>{last.total}/27</b>
+            </>
+          ) : (
+            <span>Sin respuestas registradas</span>
+          )}
+        </span>
+        <span>
+          <small>Próximo envío por correo</small>
+          <span>
+            {trackingError ? (
+              "Sin conexión"
+            ) : !plan ? (
+              "Sin programación"
+            ) : !plan.active ? (
+              "Pausado"
+            ) : plan.live !== +tracking.live ? (
+              "Reconfirmar modo"
+            ) : (
+              <>
+                {stamp(plan.due)}
+                <small>
+                  {" "}
+                  Cada {plan.period} días{!tracking.live && " · Simulación"}
+                </small>
+              </>
+            )}
+          </span>
+        </span>
       </p>
-      <small>
-        Hora de Uruguay. Cada respuesta por QR se guarda como una evaluación
-        nueva.
-      </small>
-      {p.records
-        ?.slice()
-        .reverse()
-        .map((r, i) => (
-          <Evaluation
-            key={r.key ?? r.at}
-            record={r}
-            expanded={!i && !!r.answers[8]}
-          />
-        ))}
+      <div className="surveyNote">
+        <small>Hora de Uruguay</small>
+        <small>Cada respuesta por QR genera una nueva evaluación.</small>
+      </div>
+      <div className="surveyHistory">
+        {p.records
+          ?.slice()
+          .reverse()
+          .map((r, i) => (
+            <Evaluation
+              key={r.key ?? r.at}
+              record={r}
+              expanded={!i && !!r.answers[8]}
+            />
+          ))}
+      </div>
     </section>
   );
 }
@@ -247,164 +298,248 @@ export function Tracking() {
     open,
     trackingError,
   } = usePanel();
-  const rows = cases
-    .filter((c) => !c.archived)
+  const [query, setQuery] = useState("");
+  const byId = new Map(cases.map((c) => [c.id, c]));
+  const plansById = new Map(plans.map((plan) => [plan.id, plan]));
+  const latest = new Map();
+  for (const entry of history) {
+    if (!latest.has(entry.id)) latest.set(entry.id, entry);
+  }
+  const search = normalizeName(query.trim());
+  const matches = (name) => normalizeName(name).includes(search);
+  const patients = cases
+    .filter((c) => !c.archived && matches(c.name))
     .map((c) => {
-      const plan = plans.find((x) => x.id === c.id),
-        recent = history.find((x) => x.id === c.id);
-      const last = c.records?.at(-1),
-        prev = c.records?.at(-2),
-        delta = prev ? last.total - prev.total : null;
+      const plan = plansById.get(c.id),
+        recent = latest.get(c.id);
       const status =
         recent?.state || (plan?.active ? "Programado" : "Sin configurar");
-      const next = !plan
-        ? "—"
-        : !plan.active
-          ? "Pausado"
-          : plan.live !== +live
-            ? "Reconfirmar modo"
-            : stamp(plan.due);
-      if (filter !== "Todos" && filter !== status) return null;
-      return (
-        <tr key={c.id}>
-          <td>
-            <button className="link" onClick={() => go(c)}>
-              {c.name}
-            </button>
-          </td>
-          <td>
-            <span className="badge">{status}</span>
-            <br />
-            <small>
-              {recent && recent.kind + " · " + stamp(recent.created)}
-            </small>
-          </td>
-          <td>
-            {next}
-            <br />
-            <small>{plan && "Cada " + plan.period + " días"}</small>
-          </td>
-          <td>
-            {last ? (
-              <>
-                <b>{last.total}</b> / 27
-                {delta !== null && " · " + (delta > 0 ? "+" : "") + delta}
-                <br />
-                <small>{stamp(last.at)}</small>
-              </>
-            ) : (
-              "—"
-            )}
-          </td>
-          <td>
-            <button onClick={() => open("configure", { id: c.id })}>
-              {plan ? "Editar" : "Programar"}
-            </button>
-          </td>
-        </tr>
-      );
-    })
-    .filter(Boolean);
+      return { c, plan, recent, status };
+    });
+  const counts = new Map(
+    [
+      "Todos",
+      "Programado",
+      "Pendiente",
+      "Respondido",
+      "Sin respuesta",
+      "Error de envío",
+      "Sin configurar",
+    ].map((label) => [label, 0]),
+  );
+  counts.set("Todos", patients.length);
+  for (const { status } of patients)
+    counts.set(status, (counts.get(status) ?? 0) + 1);
+  const rows = patients.filter(
+    ({ status }) => filter === "Todos" || status === filter,
+  );
+  const entries = history.filter((r) => matches(byId.get(r.id)?.name || r.id));
   return (
-    <>
-      <div className="row">
-        <h1>Seguimientos</h1>
-        <small>PHQ-9 · Hora de Uruguay</small>
-      </div>
-      <p className="notice">
-        {trackingError
-          ? "Sin conexión. Mostrando la última información disponible."
-          : live
-            ? "Correo habilitado · Los envíos saldrán por correo."
-            : "Simulación · No salen correos. Abrí el formulario desde el historial para probar el recorrido."}
-      </p>
-      <section>
-        <div className="row">
-          <h2>Pacientes</h2>
-          <select
-            aria-label="Filtrar por estado"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-          >
-            {[
-              "Todos",
-              "Programado",
-              "Pendiente",
-              "Respondido",
-              "Sin respuesta",
-              "Error de envío",
-              "Sin configurar",
-            ].map((f) => (
-              <option key={f}>{f}</option>
-            ))}
-          </select>
+    <div className="followups">
+      <div className="followHeading">
+        <div>
+          <h1>Seguimientos</h1>
+          <small>PHQ-9 · Hora de Uruguay</small>
         </div>
-        <div className="scroll">
-          <table>
-            <tbody>
+        <input
+          type="search"
+          placeholder="Buscar paciente"
+          aria-label="Buscar paciente en seguimientos"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </div>
+      <div
+        className="followMode"
+        data-mode={trackingError ? "offline" : live ? "live" : "demo"}
+        role="status"
+      >
+        <b>
+          {trackingError
+            ? "Sin conexión"
+            : live
+              ? "Correo habilitado"
+              : "Simulación"}
+        </b>
+        <span>
+          {trackingError
+            ? "Mostrando la última información disponible."
+            : live
+              ? "Los envíos saldrán por correo."
+              : "No salen correos. Abrí el formulario desde el historial para probar el recorrido."}
+        </span>
+      </div>
+      <section>
+        <h2>Pacientes</h2>
+        <div
+          className="followFilters"
+          role="group"
+          aria-label="Filtrar por estado"
+        >
+          {Array.from(counts, ([label, count]) => (
+            <button
+              key={label}
+              aria-pressed={filter === label}
+              onClick={() => setFilter(label)}
+            >
+              <span>{label}</span>
+              <b>{count}</b>
+            </button>
+          ))}
+        </div>
+        {rows.length ? (
+          <table
+            className="followPatients"
+            aria-label="Seguimientos por paciente"
+          >
+            <thead>
               <tr>
                 <th>Paciente</th>
                 <th>Último envío</th>
                 <th>Próximo envío</th>
-                <th>Último PHQ-9 · Δ</th>
-                <th></th>
+                <th>Último PHQ-9</th>
+                <th>Programación</th>
               </tr>
-              {rows.length ? (
-                rows
-              ) : (
-                <tr>
-                  <td colSpan="5">Sin coincidencias</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-        <small>
-          Δ compara las dos últimas respuestas recibidas. El historial simulado
-          inicial queda fuera del cálculo.
-        </small>
-      </section>
-      <section>
-        <h2>Historial de envíos</h2>
-        <div className="scroll">
-          <table>
+            </thead>
             <tbody>
-              {history.map((r, i) => (
-                <tr key={i}>
-                  <td>{cases.find((c) => c.id === r.id)?.name || r.id}</td>
-                  <td>
-                    {stamp(r.created)} · {r.kind}
-                  </td>
-                  <td>
-                    {r.state}
-                    {r.reminder && " · Recordatorio " + r.reminder}
-                  </td>
-                  <td>
-                    {r.url ? (
-                      <a href={r.url} target="_blank" rel="noopener">
-                        Abrir formulario ↗
-                      </a>
-                    ) : r.at ? (
-                      <HistoryResponse
-                        patient={cases.find((c) => c.id === r.id)}
-                        entry={r}
-                      />
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                </tr>
-              ))}
+              {rows.map(({ c, plan, recent, status }) => {
+                const last = c.recent?.at(-1),
+                  prev = c.recent?.at(-2);
+                const delta = prev ? last.total - prev.total : null;
+                const next = !plan
+                  ? "—"
+                  : !plan.active
+                    ? "Pausado"
+                    : plan.live !== +live
+                      ? "Reconfirmar modo"
+                      : stamp(plan.due);
+                return (
+                  <tr key={c.id}>
+                    <td>
+                      <button className="link" onClick={() => go(c)}>
+                        {c.name}
+                      </button>
+                    </td>
+                    <td data-label="Último envío">
+                      <span className="followState" data-state={status}>
+                        {status}
+                      </span>
+                      {recent && (
+                        <small>
+                          {recent.kind} · {stamp(recent.created)}
+                        </small>
+                      )}
+                    </td>
+                    <td data-label="Próximo envío">
+                      {next}
+                      {plan && <small>Cada {plan.period} días</small>}
+                    </td>
+                    <td data-label="Último PHQ-9">
+                      {last ? (
+                        <>
+                          <b>{last.total}</b> / 27{" "}
+                          {delta !== null && (
+                            <span className="followDelta">
+                              Δ {delta > 0 ? "+" : ""}
+                              {delta}
+                            </span>
+                          )}
+                          <small>{stamp(last.at)}</small>
+                        </>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                    <td>
+                      <button
+                        className="followEdit"
+                        onClick={() => open("configure", { id: c.id })}
+                      >
+                        {plan ? "Editar" : "Programar"}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
-        </div>
-        {!history.length && (
-          <p>Acá aparecerán los envíos programados y los QR generados.</p>
+        ) : (
+          <p className="followEmpty" role="status">
+            Sin coincidencias para esta búsqueda y estado.
+          </p>
+        )}
+        {rows.length > 0 && (
+          <small className="followHint">
+            Δ compara las dos últimas respuestas recibidas. El historial
+            simulado inicial queda fuera del cálculo.
+          </small>
         )}
       </section>
-    </>
+      <section>
+        <div className="followHeading">
+          <h2>Historial de envíos</h2>
+          <small>
+            {entries.length} {entries.length === 1 ? "registro" : "registros"}
+          </small>
+        </div>
+        {entries.length ? (
+          <table className="followHistory" aria-label="Historial de envíos">
+            <thead>
+              <tr>
+                <th>Paciente</th>
+                <th>Fecha y canal</th>
+                <th>Estado</th>
+                <th>Formulario</th>
+              </tr>
+            </thead>
+            <tbody>
+              {entries.map((r, i) => {
+                const patient = byId.get(r.id);
+                return (
+                  <tr key={JSON.stringify([r.id, r.created, r.kind, i])}>
+                    <td>{patient?.name || r.id}</td>
+                    <td>
+                      {stamp(r.created)}
+                      <small>{r.kind}</small>
+                    </td>
+                    <td>
+                      <span className="followState" data-state={r.state}>
+                        {r.state}
+                      </span>
+                      {!!r.reminder && <small>Recordatorio {r.reminder}</small>}
+                    </td>
+                    <td>
+                      {r.url ? (
+                        <a href={r.url} target="_blank" rel="noopener">
+                          Abrir formulario ↗
+                        </a>
+                      ) : r.at ? (
+                        <HistoryResponse patient={patient} entry={r} />
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        ) : (
+          <p className="followEmpty">
+            {search
+              ? "No hay envíos para esta búsqueda."
+              : "Acá aparecerán los envíos programados y los QR generados."}
+          </p>
+        )}
+      </section>
+    </div>
   );
 }
+
+function normalizeName(name) {
+  return name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+}
+
 export function Configuration({ id }) {
   const {
       cloud,
@@ -431,7 +566,7 @@ export function Configuration({ id }) {
     const f = e.currentTarget.elements,
       active = f.active.checked,
       now = e.nativeEvent.submitter?.name === "now",
-      due = now ? Date.now() : Date.parse(f.due.value + ":00-03:00");
+      due = now ? Date.now() : parseLocalDateTime(f.due.value);
     const confirmLive = !!f.confirmLive?.checked;
     if (e.nativeEvent.submitter?.name === "once") {
       if (!confirmLive) return warn("Confirmá el envío real a esta dirección.");

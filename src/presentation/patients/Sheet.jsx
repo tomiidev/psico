@@ -240,16 +240,26 @@ export function PatientForm({ type }) {
       setErrors(issues);
       const first = Object.keys(issues)[0];
       if (first) return form.elements[first].focus();
-      if (
-        similar &&
-        matches.some((key) => create || fields[key] !== p[key]) &&
-        !window.confirm(similar + " ¿Querés guardar de todos modos?")
-      )
-        return;
     }
     if (create) Object.assign(fields, { phone: "", birth: "" });
     lock(note ? "note" : "save");
     try {
+      if (!clinical) {
+        const remote =
+          fields.phone || fields.email
+            ? await api.duplicates(fields, create ? undefined : p.id)
+            : [];
+        const keys = [...new Set([...matches, ...remote])];
+        if (
+          keys.some((key) => create || fields[key] !== p[key]) &&
+          !window.confirm(
+            "Posible duplicado. Hay coincidencias en " +
+              keys.map((key) => labels[key]).join(", ") +
+              ". Revisá las fichas antes de continuar. ¿Querés guardar de todos modos?",
+          )
+        )
+          return;
+      }
       const { id, paused } = await api.profile(
         type,
         create ? undefined : p.id,

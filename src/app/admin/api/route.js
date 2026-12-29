@@ -1,5 +1,4 @@
-import { randomBytes } from "node:crypto";
-import access from "../../../infrastructure/http/access.cjs";
+import { adminSession } from "../../../infrastructure/mongodb/adminSession.mjs";
 import {
   cloud,
   configured,
@@ -7,7 +6,6 @@ import {
   limit,
   origin,
 } from "../../../infrastructure/mongodb/cloud.mjs";
-import { hashToken } from "../../../infrastructure/mongodb/responses.mjs";
 import { directory, manage } from "../../../infrastructure/mongodb/admin.mjs";
 
 const cookie = "pulso_admin";
@@ -51,54 +49,26 @@ async function handle(req) {
     if (!data || typeof data !== "object" || Array.isArray(data))
       return reply({}, 400);
     const db = await connect(),
-      sessions = db.collection("web_admin_sessions");
-    const account = JSON.parse(Buffer.from(secret, "base64url").toString());
-    const key = hashToken(secret);
+      session = adminSession(db, secret);
     if (post && data.action === "login") {
       if (!(await limit(db, "admin-login", 5)))
         return reply(
           { error: "Esperá un minuto antes de volver a intentar." },
           429,
         );
-      if (
-        typeof data.username !== "string" ||
-        typeof data.password !== "string" ||
-        !(await access.verify(
-          account,
-          new URLSearchParams({
-            username: data.username,
-            password: data.password,
-          }),
-        ))
-      )
+      const token = await session.login(data);
+      if (!token)
         return reply({ error: "Usuario o contraseña incorrectos." }, 401);
-      const token = randomBytes(32).toString("base64url");
-      await sessions.replaceOne(
-        { _id: "admin" },
-        {
-          _id: "admin",
-          key,
-          digest: hashToken(token),
-          expires: Date.now() + 3600000,
-        },
-        { upsert: true },
-      );
       return sessionCookie(token);
     }
     const token = req.cookies.get(cookie)?.value;
-    const filter = {
-      _id: "admin",
-      key,
-      digest: hashToken(token || ""),
-      expires: { $gt: Date.now() },
-    };
-    if (!token || !(await sessions.findOne(filter))) return reply({}, 401);
+    if (!(await session.valid(token))) return reply({}, 401);
     if (!post) return reply(await directory(db));
     if (data.action === "logout") {
-      await sessions.deleteOne(filter);
+      await session.logout(token);
       return sessionCookie("");
     }
-    const result = await manage(db, data, account.username);
+    const result = await manage(db, data, session.username);
     return reply(result, result.error ? 422 : 200);
   } catch (e) {
     if (e.code === 11000)

@@ -80,3 +80,5 @@ export function schedule(calendar, cases) {
     suggest,
   };
 }
+
+export const parseLocalDateTime = (value) => Date.parse(value + ":00-03:00");

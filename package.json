@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "@fontsource-variable/dm-sans": "^6.0.1",
     "better-sqlite3-multiple-ciphers": "^13.2.0",
     "mongodb": "^7.10.1",
     "next": "^16.5.3",
@@ -15,6 +16,7 @@
     "dev:admin": "node scripts/admin-demo.mjs",
     "admin:init": "node scripts/admin-init.mjs",
     "cloud:init": "node scripts/cloud-init.cjs",
+    "test:isolation": "node --test tests/integration/isolation.test.mjs tests/integration/login-migration.test.mjs",
     "test:cloud": "node --test tests/integration/cloud.test.mjs",
     "check:production": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/check-production.cjs",
     "tls:local": "pwsh -NoProfile -File scripts/local-cert.ps1",

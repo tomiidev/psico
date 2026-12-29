@@ -1,4 +1,4 @@
-const day = 86400000;
+const { nextDue } = require("../domain/followup.cjs");
 module.exports = function remindersFor({
   live,
   send,
@@ -28,7 +28,6 @@ module.exports = function remindersFor({
     busy = true;
     try {
       for (const p of duePlans(now)) {
-        const step = p.period * day;
         const current = planById(p.id);
         if (!current.active || current.due !== p.due || current.live !== +live)
           continue;
@@ -38,7 +37,7 @@ module.exports = function remindersFor({
           now,
           current.remind,
         );
-        reschedule(p.due + (Math.floor((now - p.due) / step) + 1) * step, p.id);
+        reschedule(nextDue(p.due, p.period, now), p.id);
         await deliver(key, false);
       }
       for (const { token } of reminders(now)) {

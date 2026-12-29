@@ -18,7 +18,7 @@
   color: white;
   border-radius: 8px;
   box-shadow: 0 4px 18px #102f3426;
-  font-size: 15px;
+  font-size: var(--type-label);
   line-height: 1.4;
   pointer-events: auto;
 }

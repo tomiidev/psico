@@ -1,6 +1,6 @@
 # Pulso | Panel de consultorio
 
-Para la variante de un profesional en Next.js con MongoDB Atlas, encuesta pública y Resend, seguí la [guía de Vercel](vercel.md). Las instrucciones siguientes corresponden al servidor local con SQLite.
+Para retomar el desarrollo, empezá por el [mapa de trabajo para agentes](contexto-agentes.md). Para Pulso Cloud con Next.js, MongoDB Atlas, encuesta pública y Resend, consultá la [guía de Vercel](vercel.md) y la [guía de consultorios](multitenant.md). Las instrucciones siguientes corresponden al servidor local con SQLite.
 
 Usar exclusivamente datos ficticios. La demo no tiene autenticación. Solo el modo de producción cifra las bases. Copiar una evolución deja el texto en el portapapeles del equipo.
 
@@ -32,7 +32,7 @@ El panel avisa cinco minutos antes del vencimiento. En producción, las notas nu
 
 ## Auditoría y recuperación
 
-- `npm run audit:recent` muestra los últimos 50 eventos en UTC. Se registran actor, operación, código de registro cuando corresponde y estado HTTP. El estado 0 representa el inicio de la operación. La lectura de fichas es colectiva mediante `GET profiles`. El registro no demuestra cuál se miró en pantalla. El sondeo automático también registra lecturas de agenda. La auditoría queda en una base local cifrada, sin garantía de inmutabilidad externa.
+- `npm run audit:recent` muestra los últimos 50 eventos en UTC. Se registran actor, operación, código de registro cuando corresponde y estado HTTP. El estado 0 representa el inicio de la operación. `GET /profiles` devuelve resúmenes. Al pedir una ficha individual por `POST /profiles`, el servidor local registra su código al finalizar la solicitud. La misma ruta también atiende paginación y consultas de duplicados. Volver a una ficha ya cargada puede reutilizarla sin otra solicitud. El sondeo automático también registra lecturas de agenda. La auditoría queda en una base local cifrada, sin garantía de inmutabilidad externa.
 - Al iniciar y cada 24 horas mientras corre el servidor se copian las tres bases a `storage/backups`. La operación síncrona puede pausar el servicio. Se comprueba la integridad de SQLite y se genera un código HMAC del conjunto. Una carpeta `.partial` no es una copia terminada. Revisar errores de consola, espacio y antigüedad. No hay purga automática.
 - Para una copia manual detener el servidor y ejecutar `npm run backup -- "D:\CopiasPulso"` con el destino correspondiente. Conservar una copia externa. Las copias incluyen agenda, identidad, fichas, adjuntos y auditoría. No incluyen cuenta, certificados ni clave maestra.
 - Ensayar `npm run restore -- "<carpeta de una copia>" "<directorio nuevo>"` con la clave original disponible. Se verifica el HMAC y cada base antes de publicar el directorio nuevo. La operación no reemplaza datos en uso. Para recuperar el servicio, detenerlo, preservar la carpeta actual, reconciliar cambios posteriores y colocar el conjunto restaurado completo en `storage/production`. Mantener la cuenta original o crear una con la misma clave maestra. Verificar acceso, ficha, PDF, agenda y auditoría antes de reabrir.
@@ -73,7 +73,7 @@ Prueba opcional después de `docker compose build`, con puerto 13443 libre y Pow
 - `src/presentation` agrupa los componentes de panel, pacientes, agenda, seguimientos, relaciones y formulario móvil. Los estilos del panel están en `panel/panel.css` y los del cuestionario en `mobile/mobile.css`.
 - `src/domain` contiene reglas de revisión, calendario, cuestionario, mediciones y relaciones. No accede al navegador ni a la base de datos.
 - `src/application` coordina la carga de fichas, el registro de notas, los cambios de agenda y los recordatorios mediante funciones inyectadas.
-- `src/infrastructure` contiene HTTP, SQLite, correo y datos ficticios. Los archivos de datos permanecen en `storage/sqlite`.
+- `src/infrastructure` contiene HTTP, SQLite, MongoDB, correo y datos ficticios. La demo local persiste en `storage/sqlite` y la producción local en `storage/production`.
 - `scripts/pulso.cjs` inicia el panel y el servicio local. En la demo, la interfaz de red del paciente solo sirve el formulario, sus recursos y las operaciones de consulta y envío del token.
 
 La carpeta `legacy` se conserva como archivo histórico. La aplicación, la compilación y las pruebas funcionan sin ella. No iniciar el servidor histórico junto al actual.
@@ -95,7 +95,9 @@ El [modelo MongoDB v1](mongodb.md) incluye el diagrama, las reglas de migración
 - Para el paciente, usar un enlace individual con vencimiento, explicación de quién consulta los datos y cuándo, opción de omitir y comprobante de recepción. Evitar pedir datos ya disponibles. Sin promesas de atención inmediata. Antes de habilitar cuestionarios definir responsables, tiempos y circuito de respuesta ante contenido urgente, incluso fuera de horario. Un total aislado no permite revisar respuestas individuales.
 - Para el centro, definir asignaciones por profesional y suplencias temporales. Administración gestiona agenda y permisos sin acceso rutinario a evoluciones.
 
-## Implementación siguiente
+## Propuestas históricas para evaluar
+
+La arquitectura vigente usa Next.js con SQLite local o MongoDB en Cloud. Las ideas de esta sección quedan como alternativas para evaluar.
 
 Un servicio FastAPI y PostgreSQL. Separar el directorio de identidad y el repositorio clínico con credenciales y permisos independientes. Directorio con centro, código aleatorio opaco, nombre y contacto. Clínica con centro, código, sesiones, observaciones, fuentes, versiones de notas y eventos. El único vínculo individual es el código. Los identificadores breves de la demo son de exhibición. Aplicar aislamiento por centro y asignación en cada consulta. Probar accesos cruzados denegados. Evitar texto clínico en logs y analítica.
 
@@ -133,6 +135,8 @@ El servidor revisa vencimientos cada 10 segundos mientras está encendido. Al re
 Pruebas con `npm test` y `npm run test:panel`. La prueba móvil usa almacenamiento transitorio y transporte simulado.
 
 ## Fichas individuales
+
+El directorio muestra hasta 10 pacientes por página. Tarjetas y Lista conservan la página al alternar. Buscar por nombre o código y cambiar de filtro vuelve a la primera página. Los contadores incluyen todas las coincidencias. Al seleccionar un paciente se descarga su ficha y aparece una lista lateral con paginación independiente.
 
 En Pacientes elegí Nuevo paciente. Solo es obligatorio el nombre. Crear y escribir nota abre la captura sin salir de la ficha. Cada alta recibe un código opaco y no hereda datos de ejemplo. En la demo, Historia clínica y Datos personales conservan borradores durante la navegación, pero es necesario guardar antes de recargar. Las notas confirmadas quedan en evoluciones. Los archivos PDF de hasta 5 MB se descargan como adjuntos y no se analizan ni anonimizan automáticamente. Usar solo contenido ficticio. La agenda y las fechas de los casos base continúan simuladas.
 

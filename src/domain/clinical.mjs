@@ -2,13 +2,14 @@ import { DAY, midnight, ymd, stamp } from "./calendar.mjs";
 export const fmt = (v) =>
   v == null ? "Sin datos" : (v / 100).toFixed(2).replace(".", ",");
 export function change(c) {
-  const count = c.records?.length;
+  const records = c.recent ?? c.records;
+  const count = records?.length;
   if (count) {
-    const check = c.records.some((r) => r.answers[8] > 0);
+    const check = c.check ?? records.some((r) => r.answers[8] > 0);
     return (
       (check ? "Revisar ítem 9 en el desglose · " : "") +
       "Formulario recibido · Último PHQ-9 " +
-      c.records.at(-1).total +
+      records.at(-1).total +
       "/27"
     );
   }
@@ -26,17 +27,17 @@ export function change(c) {
 }
 export const pending = (c) => !c.archived && change(c) && !c.seen;
 export const statusFor = (c) =>
-  c.records?.some((r) => r.answers[8]) && pending(c)
+  (c.check ?? c.records?.some((r) => r.answers[8])) && pending(c)
     ? "Revisar ítem 9"
-    : c.draft
+    : c.draft || c.hasNoteDraft
       ? "Borrador en curso"
       : pending(c)
-        ? c.records?.length
+        ? (c.recent ?? c.records)?.length
           ? "Nueva respuesta"
           : c.is[11] == null
             ? "Faltan registros"
             : "Cambio por revisar"
-        : c.notes.length
+        : c.notes.length || c.hasNotes
           ? "Nota confirmada"
           : c.seen
             ? "Revisado"

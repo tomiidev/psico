@@ -18,12 +18,11 @@ export function consultation(
         await task.previous;
         try {
           await request("profile", task.data);
-          if (drafts.get(slot) === task) task.show("Borrador guardado");
-        } catch {
-          if (drafts.get(slot) === task)
-            task.show("Sin guardar. Revisá la conexión y volvé a editar.");
-        } finally {
+          if (drafts.get(slot) === task) task.show("saved");
           if (drafts.get(slot) === task) drafts.delete(slot);
+        } catch {
+          task.promise = null;
+          if (drafts.get(slot) === task) task.show("failed");
         }
       })();
     return task.promise;
@@ -39,18 +38,29 @@ export function consultation(
       previous: prior?.promise ?? prior?.previous,
     };
     drafts.set(slot, task);
-    show("Guardando borrador…");
+    show("pending");
     task.timer = setTimeout(() => flush(slot), 400);
   }
   async function profile(action, id, fields) {
-    if (action === "archive")
-      await Promise.all(
-        ["note", "clinical", "personal"].map((kind) => flush(id + ":" + kind)),
+    const key = id + ":" + action;
+    const current = drafts.get(key);
+    if (action === "archive") {
+      const slots = ["note", "clinical", "personal"].map(
+        (kind) => id + ":" + kind,
       );
-    else await flush(id + ":" + action);
+      await Promise.all(slots.map(flush));
+      if (slots.some((slot) => drafts.has(slot)))
+        throw Object.assign(new Error("Borrador pendiente"), {
+          code: "DRAFT_PENDING",
+        });
+    } else await flush(key);
+    const saved = (result) => {
+      if (current && drafts.get(key) === current) drafts.delete(key);
+      return result;
+    };
     const payload = { action, id, ...fields };
     if (!["create", "note", "document", "correct"].includes(action))
-      return request("profile", payload);
+      return saved(await request("profile", payload));
     const slot = action + ":" + (id ?? "");
     const input = JSON.stringify(payload);
     let attempt = pending.get(slot);
@@ -63,7 +73,7 @@ export function consultation(
       requestId: attempt.requestId,
     });
     if (pending.get(slot) === attempt) pending.delete(slot);
-    return result;
+    return saved(result);
   }
   async function load() {
     const [profiles, calendar, results] = await Promise.all([
@@ -89,6 +99,28 @@ export function consultation(
   }
   return {
     load,
+    async detail(id) {
+      const [fields, results] = await Promise.all([
+        request("profiles", { id }),
+        demo || cloud ? request("results", { id }) : {},
+      ]);
+      const { seen, ...profile } = fields;
+      return {
+        ...profile,
+        id,
+        loaded: true,
+        hasBuffer: false,
+        hasNoteDraft: false,
+        notes: (fields.notes ?? []).map((note) => ({
+          ...note,
+          date: stamp(note.at),
+        })),
+        records: results[id] ?? [],
+      };
+    },
+    duplicates: (duplicates, id) => request("profiles", { duplicates, id }),
+    history: async (id) => (await request("results", { id }))[id] ?? [],
+    patientPage: (params) => request("profiles", params),
     draft,
 
     review: (id, keys) => request("review", { id, keys }),
@@ -118,7 +150,16 @@ export function newPatient(id, fields) {
 }
 export function mergeResults(cases, results) {
   return cases.map((c) => {
-    const records = results[c.id] || [];
+    const summary = results[c.id];
+    if (summary?.recent) {
+      const last = summary.recent.at(-1);
+      const previous = c.recent?.at(-1);
+      const seen = last.key
+        ? summary.reviewed
+        : last.at === previous?.at && c.seen;
+      return { ...c, recent: summary.recent, check: summary.check, seen };
+    }
+    const records = summary || [];
     if (records[0]?.key) {
       const seen = records.every((r) => r.reviewed);
       return records.at(-1).key === c.records?.at(-1)?.key && seen === c.seen
@@ -130,12 +171,11 @@ export function mergeResults(cases, results) {
       : { ...c, records, seen: false };
   });
 }
-export function prepareNote(body, first, last, sessionDay) {
-  const a = first.trim(),
-    b = last.trim();
-  if (!body.trim() || !!a !== !!b)
-    throw Error(
-      "Completá la nota y ambos eventos o dejá ambos eventos vacíos.",
-    );
-  return { body, path: a ? [a, b] : null, sessionDay };
+export function prepareNote(body, events, sessionDay) {
+  const path = events.map((event) => event.trim());
+  if (!body.trim()) throw Error("Completá la nota.");
+  if (!path.some(Boolean)) return { body, path: null, sessionDay };
+  if (path.length < 2 || path.some((event) => !event || event.length > 300))
+    throw Error("Completá al menos dos eventos y quitá los campos vacíos.");
+  return { body, path, sessionDay };
 }

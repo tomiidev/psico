@@ -6,9 +6,7 @@
 html {
   background: #f5f6f8;
   color: #193e40;
-  font:
-    16px/1.48 system-ui,
-    sans-serif;
+  font-size: var(--type-body);
 }
 body {
   max-width: 510px;
@@ -25,12 +23,12 @@ button {
   gap: 10px;
 }
 b {
-  font-size: 23px;
-  letter-spacing: -1px;
+  font-size: var(--type-brand);
+  letter-spacing: var(--tracking-title);
 }
 small,
 footer {
-  font-size: 13px;
+  font-size: var(--type-small);
   color: #496565;
 }
 main {
@@ -38,9 +36,9 @@ main {
   margin: 16px 0;
 }
 h1 {
-  font-size: clamp(21px, 5vw, 26px);
+  font-size: clamp(1.3125rem, 5vw, 1.625rem);
   line-height: 1.27;
-  letter-spacing: -0.5px;
+  letter-spacing: var(--tracking-title);
   margin: 7px 0 14px;
 }
 p {
@@ -105,7 +103,7 @@ progress::-webkit-progress-value {
   justify-content: center;
 }
 .review {
-  font-size: 14px;
+  font-size: var(--type-ui);
   display: block;
 }
 .review span {
@@ -135,7 +133,7 @@ footer {
   font-weight: 400;
 }
 .routineLink span {
-  font-size: 24px;
+  font-size: var(--type-title);
 }
 .routineForm fieldset {
   min-width: 0;
@@ -175,12 +173,12 @@ footer {
   padding: 12px;
 }
 .routinePreview h2 {
-  font-size: 16px;
+  font-size: var(--type-body);
   margin: 0 0 8px;
 }
 .routinePreview dl {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--type-ui);
 }
 .routinePreview dl div {
   display: flex;

@@ -20,7 +20,7 @@ Configurá MONGODB_URI, MONGODB_DB y las variables de [Vercel](vercel.md) en el 
 4. En **Planes** creá un plan con su precio mensual en pesos uruguayos enteros. En **Consultorios** creá el consultorio y el usuario titular. Guardá la contraseña cuando aparece, ya que se muestra una sola vez. Podés sumar colegas desde la fila del consultorio o desde **Profesionales**.
 5. En **Suscripciones** editá el plan, estado y fecha de próxima renovación. Los estados activa y en prueba permiten acceso. La fecha es informativa. Los cobros y la renovación se gestionan por fuera de Pulso. Editar un plan cambia el precio de referencia para todos los consultorios vinculados.
 
-Suspender un consultorio revoca las sesiones clínicas, bloquea nuevos ingresos y lo excluye de los próximos ciclos de envíos. Las invitaciones públicas ya emitidas conservan su vigencia. Al reactivar, los planes clínicos pendientes pueden volver a ejecutarse. Desactivar un profesional afecta solo a esa cuenta. La cuenta inicial se administra mediante PULSO_ACCOUNT y puede bloquearse suspendiendo su consultorio.
+Suspender un consultorio revoca las sesiones clínicas, bloquea nuevos ingresos y lo excluye de los próximos ciclos de envíos. Durante la suspensión se rechazan la consulta y el envío de respuestas mediante invitaciones públicas. Al reactivar, los planes clínicos pendientes pueden volver a ejecutarse. Desactivar un profesional afecta solo a esa cuenta. La cuenta inicial se administra mediante PULSO_ACCOUNT y puede bloquearse suspendiendo su consultorio.
 
 El panel muestra datos de administración y excluye historias clínicas, archivos y respuestas. Los cambios se registran en web_admin_log. Las altas por terminal siguen disponibles y aparecen en el panel como consultorios sin plan hasta editarlos.
 
@@ -37,8 +37,10 @@ npm run mongo:member -- disable bruno
 
 El rol owner puede consultar la lista de profesionales activos de su consultorio mediante GET /team. El rol clinician carece de ese permiso. Ambos acceden exclusivamente a sus propios pacientes, agenda, archivos y seguimiento. El alta de pacientes asigna automáticamente al profesional autenticado. No hay transferencia de fichas ni acceso clínico compartido.
 
-Desactivar una cuenta adicional bloquea sus solicitudes autenticadas y la excluye de futuros ciclos de cron. Sus enlaces públicos emitidos siguen admitiendo respuestas hasta su uso, cancelación o vencimiento. Los QR pueden permanecer vigentes sin límite de tiempo. El usuario inicial se administra con PULSO_ACCOUNT. Los nombres de usuario son únicos en toda la instalación.
+Desactivar una cuenta adicional bloquea sus solicitudes autenticadas y la excluye de futuros ciclos de cron. Sus enlaces públicos se bloquean durante la baja. Tras la reactivación vuelven a funcionar los enlaces pendientes que sigan vigentes para una ficha activa. Los QR pueden permanecer vigentes sin límite de tiempo. El usuario inicial se administra con PULSO_ACCOUNT. Los nombres de usuario son únicos en toda la instalación.
 
 ## Verificación
+
+Consultá la [auditoría de aislamiento y permisos](auditoria-multitenant.md) y ejecutá `npm run test:isolation` para validar las restricciones con MongoDB temporal.
 
 Ejecutá `npm run build` y `npm run test:cloud` para probar tres cuentas con MongoDB temporal y Edge. El cron procesa los profesionales activos en serie. Medí su duración antes de crecer para evitar el límite de 60 segundos de la ruta.

@@ -21,5 +21,23 @@ export default async function Home() {
     return <Workspace cloud professionalId={session.professionalId} />;
   }
   const demo = process.env.PULSO_MODE === "demo";
-  return <Workspace sample={demo ? { ...fixtures, directory } : null} />;
+  return (
+    <Workspace
+      sample={
+        demo
+          ? {
+              dates: fixtures.dates,
+              cases: fixtures.cases.map(({ id, q, is }) => ({
+                id,
+                q,
+                is,
+                notes: [],
+                seen: false,
+              })),
+              directory,
+            }
+          : null
+      }
+    />
+  );
 }

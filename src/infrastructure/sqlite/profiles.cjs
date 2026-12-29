@@ -1,3 +1,4 @@
+const localChart = require("../../application/localChart.cjs");
 const { randomUUID, createHash } = require("node:crypto");
 module.exports = function (db, contacts, run, get, contact) {
   contacts.exec(
@@ -19,23 +20,32 @@ module.exports = function (db, contacts, run, get, contact) {
   const known = (id) =>
     !!contacts.prepare("SELECT 1 FROM identity WHERE id=?").get(id);
   const archived = (id) => !!get("SELECT 1 FROM archived WHERE id=?", id);
-  function profiles() {
+  function profiles(patientId) {
+    function read(connection, sql, order = "") {
+      const filter = patientId ? " WHERE id=?" : "";
+      return connection
+        .prepare(sql + filter + order)
+        .all(...(patientId ? [patientId] : []));
+    }
     const out = {};
-    for (const r of contacts.prepare("SELECT * FROM identity").all())
-      out[r.id] = r;
-    for (const r of db.prepare("SELECT * FROM histories").all())
+    for (const r of read(contacts, "SELECT * FROM identity")) out[r.id] = r;
+    for (const r of read(db, "SELECT * FROM histories"))
       (out[r.id] ??= {}).clinical = r;
     const edits = new Map();
-    for (const { id, note, ...edit } of db
-      .prepare("SELECT * FROM corrections ORDER BY version")
-      .all()) {
+    for (const { id, note, ...edit } of read(
+      db,
+      "SELECT * FROM corrections",
+      " ORDER BY version",
+    )) {
       const key = id + ":" + note;
       if (!edits.has(key)) edits.set(key, []);
       edits.get(key).push(edit);
     }
-    for (const { id, num, at, body, path, sessionDay } of db
-      .prepare("SELECT rowid AS num,* FROM notes ORDER BY rowid DESC")
-      .all())
+    for (const { id, num, at, body, path, sessionDay } of read(
+      db,
+      "SELECT rowid AS num,* FROM notes",
+      " ORDER BY rowid DESC",
+    ))
       ((out[id] ??= {}).notes ??= []).push({
         num,
         at,
@@ -45,21 +55,17 @@ module.exports = function (db, contacts, run, get, contact) {
         path: JSON.parse(path),
         sessionDay,
       });
-    for (const { id, num, title, at } of db
-      .prepare(
-        "SELECT rowid AS num,id,title,at FROM documents ORDER BY rowid DESC",
-      )
-      .all())
+    for (const { id, num, title, at } of read(
+      db,
+      "SELECT rowid AS num,id,title,at FROM documents",
+      " ORDER BY rowid DESC",
+    ))
       ((out[id] ??= {}).docs ??= []).push({ num, title, at });
-    for (const { id, email } of contacts
-      .prepare("SELECT * FROM contacts")
-      .all())
+    for (const { id, email } of read(contacts, "SELECT * FROM contacts"))
       (out[id] ??= {}).email = email;
-    for (const { id } of db.prepare("SELECT id FROM archived").all())
+    for (const { id } of read(db, "SELECT id FROM archived"))
       if (out[id]) out[id].archived = true;
-    for (const { id, kind, content } of db
-      .prepare("SELECT * FROM drafts")
-      .all()) {
+    for (const { id, kind, content } of read(db, "SELECT * FROM drafts")) {
       if (!out[id]) continue;
       const value = JSON.parse(content);
       if (kind === "note") {
@@ -121,140 +127,124 @@ module.exports = function (db, contacts, run, get, contact) {
     connection.exec(
       "CREATE TABLE IF NOT EXISTS receipts(requestId TEXT PRIMARY KEY, digest TEXT NOT NULL, result TEXT NOT NULL)",
     );
-  function persist(data) {
-    const { id, action, kind, value, body, reason, note, version } = data;
-    if (action === "correct") {
-      if (
-        !Number.isSafeInteger(note) ||
-        !Number.isSafeInteger(version) ||
-        typeof body !== "string" ||
-        !body.trim() ||
-        body.length > 30000 ||
-        typeof reason !== "string" ||
-        !reason.trim() ||
-        reason.length > 500
-      )
-        return;
+  const digest = (data) =>
+    createHash("sha256").update(JSON.stringify(data)).digest("hex");
+  const update = localChart({
+    known,
+    archived,
+    apply,
+    note(id, num) {
       const original = get(
         "SELECT body FROM notes WHERE id=? AND rowid=?",
         id,
-        note,
+        num,
       );
-      const last = get(
-        "SELECT version,body FROM corrections WHERE id=? AND note=? ORDER BY version DESC LIMIT 1",
-        id,
-        note,
+      if (!original) return;
+      return (
+        get(
+          "SELECT version,body FROM corrections WHERE id=? AND note=? ORDER BY version DESC LIMIT 1",
+          id,
+          num,
+        ) ?? { version: 0, body: original.body }
       );
-      if (
-        !original ||
-        version !== (last?.version ?? 0) ||
-        body === (last?.body ?? original.body)
-      )
-        return;
-      const at = Date.now();
+    },
+    correct: (id, note, { version, at }, body, reason) =>
       run(
         "INSERT INTO corrections VALUES(?,?,?,?,?,?)",
         id,
         note,
-        version + 1,
+        version,
         at,
         body,
-        reason.trim(),
-      );
-      return { at, version: version + 1 };
-    }
-    if (action === "draft") {
-      const fields = {
-        note: ["body", "first", "last", "noteDay"],
-        clinical: ["reason", "background", "goals", "next"],
-        personal: ["name", "email", "phone", "birth"],
-      };
-      if (
-        !Object.hasOwn(fields, kind) ||
-        !value ||
-        typeof value !== "object" ||
-        Array.isArray(value)
-      )
-        return;
-      const clean = {};
-      for (const field of fields[kind]) {
-        const text = value[field] ?? "";
-        if (
-          typeof text !== "string" ||
-          text.length > (field === "body" ? 30000 : 10000)
-        )
-          return;
-        clean[field] = text;
-      }
-      if (kind === "note" && !Object.values(clean).some(Boolean))
-        run("DELETE FROM drafts WHERE id=? AND kind=?", id, kind);
-      else
-        run(
-          "INSERT OR REPLACE INTO drafts VALUES(?,?,?)",
-          id,
-          kind,
-          JSON.stringify(clean),
-        );
-      return { id };
-    }
-    const result = apply(data);
-    if (result && ["note", "clinical", "personal"].includes(action))
-      run("DELETE FROM drafts WHERE id=? AND kind=?", id, action);
-    return result;
-  }
-  function update(data) {
-    if (data.action === "archive" || data.action === "reactivate") {
-      if (!known(data.id)) return;
-      if (data.action === "archive") {
-        if (
-          get(
-            "SELECT 1 FROM sessions WHERE id=? AND removed IS NULL AND start+minutes*60000>?",
-            data.id,
-            Date.now(),
-          )
-        )
-          return;
-        run("INSERT OR IGNORE INTO archived VALUES(?,?)", data.id, Date.now());
-      } else run("DELETE FROM archived WHERE id=?", data.id);
-      return { id: data.id, archived: archived(data.id) };
-    }
-    if (data.action !== "create" && archived(data.id)) return;
-    if (data.requestId === undefined) return persist(data);
-    const { requestId, action } = data;
-    if (
-      typeof requestId !== "string" ||
-      !/^[a-f0-9-]{36}$/.test(requestId) ||
-      !["create", "note", "document", "correct"].includes(action)
-    )
-      return;
-    const connection = action === "create" ? contacts : db;
-    const digest = createHash("sha256")
-      .update(JSON.stringify(data))
-      .digest("hex");
-    connection.exec("BEGIN IMMEDIATE");
-    try {
-      const prior = connection
-        .prepare("SELECT digest,result FROM receipts WHERE requestId=?")
-        .get(requestId);
-      if (prior) {
+        reason,
+      ),
+    clear: (id, kind) =>
+      run("DELETE FROM drafts WHERE id=? AND kind=?", id, kind),
+    draft: (id, kind, clean) =>
+      run(
+        "INSERT OR REPLACE INTO drafts VALUES(?,?,?)",
+        id,
+        kind,
+        JSON.stringify(clean),
+      ),
+    hasOpenSessions: (id, at) =>
+      get(
+        "SELECT 1 FROM sessions WHERE id=? AND removed IS NULL AND start+minutes*60000>?",
+        id,
+        at,
+      ),
+    archive: (id, value, at) =>
+      value
+        ? run("INSERT OR IGNORE INTO archived VALUES(?,?)", id, at)
+        : run("DELETE FROM archived WHERE id=?", id),
+    transaction(identity, work) {
+      const connection = identity ? contacts : db;
+      connection.exec("BEGIN IMMEDIATE");
+      try {
+        const result = work({
+          read(requestId, data) {
+            const prior = connection
+              .prepare("SELECT digest,result FROM receipts WHERE requestId=?")
+              .get(requestId);
+            return (
+              prior && {
+                matches: prior.digest === digest(data),
+                result: JSON.parse(prior.result),
+              }
+            );
+          },
+          save: (requestId, data, result) =>
+            connection
+              .prepare("INSERT INTO receipts VALUES(?,?,?)")
+              .run(requestId, digest(data), JSON.stringify(result)),
+        });
+        connection.exec(result ? "COMMIT" : "ROLLBACK");
+        return result;
+      } catch (error) {
         connection.exec("ROLLBACK");
-        return prior.digest === digest ? JSON.parse(prior.result) : undefined;
+        throw error;
       }
-      const result = persist(data);
-      if (result)
-        connection
-          .prepare("INSERT INTO receipts VALUES(?,?,?)")
-          .run(requestId, digest, JSON.stringify(result));
-      connection.exec(result ? "COMMIT" : "ROLLBACK");
-      return result;
-    } catch (error) {
-      connection.exec("ROLLBACK");
-      throw error;
-    }
-  }
+    },
+  });
   return {
     known,
     archived,
+    sidebarRows() {
+      const hidden = new Set(
+        db
+          .prepare("SELECT id FROM archived")
+          .all()
+          .map((r) => r.id),
+      );
+      return contacts
+        .prepare("SELECT id, name FROM identity ORDER BY rowid")
+        .all()
+        .map((row) => ({ ...row, archived: hidden.has(row.id) }));
+    },
+    directory() {
+      const rows = this.sidebarRows();
+      const drafts = db.prepare("SELECT id, kind FROM drafts").all();
+      const summaries = Object.fromEntries(rows.map((r) => [r.id, r]));
+      for (const { id, kind } of drafts) {
+        if (summaries[id])
+          summaries[id][kind === "note" ? "hasNoteDraft" : "hasBuffer"] = true;
+      }
+      for (const { id } of db.prepare("SELECT DISTINCT id FROM notes").all())
+        if (summaries[id]) summaries[id].hasNotes = true;
+      return summaries;
+    },
+    duplicates(fields, id) {
+      const rows = contacts
+        .prepare(
+          "SELECT id,name,phone,email FROM identity LEFT JOIN contacts USING(id)",
+        )
+        .all();
+      return require("../../domain/identity.cjs").duplicateFields(
+        rows,
+        fields,
+        id,
+      );
+    },
     profiles,
     update,
     file: (id, num) =>

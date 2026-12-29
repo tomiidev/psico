@@ -110,18 +110,33 @@ export function comparePatterns(rows, split, single) {
 export function arrangeNetwork(nodes, edges) {
   const remaining = new Set(nodes),
     levels = [];
-  while (remaining.size) {
-    let ready = [...remaining].filter(
-      (n) => !edges.some((e) => e.to === n && remaining.has(e.from)),
-    );
-    if (!ready.length) ready = [[...remaining][0]];
-    ready.forEach((n) => remaining.delete(n));
-    levels.push(ready);
+  const incoming = new Map(nodes.map((n) => [n, 0]));
+  const outgoing = new Map(nodes.map((n) => [n, []]));
+  for (const { from, to } of edges) {
+    outgoing.get(from).push(to);
+    incoming.set(to, incoming.get(to) + 1);
   }
-  const height = Math.max(
-    310,
-    Math.max(...levels.map((l) => l.length)) * 158 + 64,
-  );
+  let ready = nodes.filter((n) => !incoming.get(n));
+  let largest = 0;
+  const order = remaining.values();
+  while (remaining.size) {
+    // Break cycles in insertion order when there is no source.
+    if (!ready.length) ready.push(order.next().value);
+    levels.push(ready);
+    largest = Math.max(largest, ready.length);
+    const next = [];
+    for (const n of ready) {
+      remaining.delete(n);
+      for (const to of outgoing.get(n)) {
+        const count = incoming.get(to) - 1;
+        incoming.set(to, count);
+        if (!count && remaining.has(to)) next.push(to);
+      }
+    }
+    ready = next;
+  }
+  const top = edges.some(({ from, to }) => from === to) ? 80 : 32;
+  const height = Math.max(310, largest * 158 + top + 32);
   const width = Math.max(610, 224 + (levels.length - 1) * 316);
   levels.forEach((level, j) =>
     level.forEach((n, i) => {
@@ -129,8 +144,7 @@ export function arrangeNetwork(nodes, edges) {
         levels.length === 1
           ? width / 2
           : 112 + (j * (width - 224)) / (levels.length - 1);
-      n.y = 32 + ((height - 64) * (i + 0.5)) / level.length;
-      if (level.length === 1 && levels.length > 1) n.y += j % 2 ? 32 : -32;
+      n.y = top + ((height - top - 32) * (i + 0.5)) / level.length;
     }),
   );
   return { width, height };

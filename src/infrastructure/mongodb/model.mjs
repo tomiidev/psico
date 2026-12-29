@@ -90,7 +90,11 @@ export const model = {
       body: text(30000, 1),
       origin: choice("demo", "consultation"),
     },
-    { sessionDay: civil, sessionId: oid, path: list(text(300, 1), 2, 3) },
+    {
+      sessionDay: civil,
+      sessionId: oid,
+      path: { bsonType: "array", items: text(300, 1), minItems: 2 },
+    },
     [
       timeline("createdAt"),
       index(
@@ -98,15 +102,6 @@ export const model = {
         { ...pair, sessionDay: -1 },
         { partialFilterExpression: { path: { $exists: true } } },
       ),
-    ],
-    [
-      {
-        $or: [
-          { origin: "demo" },
-          { path: { $exists: false } },
-          { path: { $size: 2 } },
-        ],
-      },
     ],
   ),
   documents: define(

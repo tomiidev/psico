@@ -1,8 +1,9 @@
 import { Header } from "./Header";
 import { Notifications, toast } from "../Notifications";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { Context, Modal } from "./context";
-import { mergeResults } from "../../application/consultation.mjs";
+import { usePanelPolling } from "./usePanelPolling";
+import { usePanelSession, draftMessages } from "./usePanelSession";
 import { schedule, today } from "../../domain/calendar.mjs";
 import { pending } from "../../domain/clinical.mjs";
 import { Directory, Sidebar } from "../patients/Directory";
@@ -36,74 +37,13 @@ export function Panel({ api, dates, demo, cloud = false }) {
     [modal, setModal] = useState(null),
     [sync, status] = useState("Conectando…"),
     [ready, loaded] = useState("loading");
-  const [expires, setExpires] = useState(0);
-  const [ending, setEnding] = useState(false);
-  const expired = useRef(false);
-  const dirty = cases.some((c) =>
-    Object.values(c.draftStatus ?? {}).some(
-      (s) => s && s !== "Borrador guardado",
-    ),
-  );
-  useEffect(() => {
-    if (demo) return;
-    function session(event) {
-      setExpires(event.detail);
-    }
-    function expire() {
-      expired.current = true;
-    }
-    function protect(event) {
-      if (
-        !expired.current &&
-        (dirty || document.querySelector('dialog input[name="name"]')?.value)
-      ) {
-        event.preventDefault();
-        event.returnValue = true;
-      }
-    }
-    window.addEventListener("pulso-session", session);
-    window.addEventListener("pulso-expired", expire);
-    window.addEventListener("beforeunload", protect);
-    return () => {
-      window.removeEventListener("pulso-session", session);
-      window.removeEventListener("pulso-expired", expire);
-      window.removeEventListener("beforeunload", protect);
-    };
-  }, [demo, dirty]);
-  useEffect(() => {
-    if (!expires) return;
-    setEnding(false);
-    const remaining = expires - Date.now();
-    const warning = setTimeout(
-      () => setEnding(true),
-      Math.max(0, remaining - 300000),
-    );
-    const lock = setTimeout(
-      () => {
-        expired.current = true;
-        window.location.replace("/login");
-      },
-      Math.max(0, remaining),
-    );
-    return () => {
-      clearTimeout(warning);
-      clearTimeout(lock);
-    };
-  }, [expires]);
+  const { ending, expires } = usePanelSession(demo, cases);
   const reminder = ending && (
     <p className="sessionWarning" role="alert">
       La sesión vence a las {new Date(expires).toLocaleTimeString("es-UY")}.
       Guardá los cambios para no perderlos.
     </p>
   );
-  useEffect(() => {
-    if (demo) return;
-    function restore(event) {
-      if (event.persisted) window.location.reload();
-    }
-    window.addEventListener("pageshow", restore);
-    return () => window.removeEventListener("pageshow", restore);
-  }, [demo]);
   const [attempt, retry] = useState(0),
     [refresh, syncNow] = useState(0);
   function update(id, fields) {
@@ -121,6 +61,8 @@ export function Panel({ api, dates, demo, cloud = false }) {
   function close() {
     setModal(null);
   }
+  const [noteFor, setNoteFor] = useState(null);
+  const [failed, setFailed] = useState(null);
   function go(c, note = false) {
     if (c.archived)
       return toast("Reactivá la ficha desde Pacientes → Archivados.");
@@ -128,9 +70,10 @@ export function Panel({ api, dates, demo, cloud = false }) {
     setMode("sheet");
     search("");
     navigate(0);
-    if (note) open("note");
+    setNoteFor(note ? c.id : null);
   }
   function switchMode(next) {
+    setNoteFor(null);
     setMode(next);
     search("");
     navigate(0);
@@ -179,51 +122,74 @@ export function Panel({ api, dates, demo, cloud = false }) {
       active = false;
     };
   }, [api, attempt]);
-  useEffect(() => {
-    if (ready !== "ready") return;
-    let active = true,
-      timeout;
-    async function poll() {
-      try {
-        if (followup) {
-          const results = await api.results();
-          if (!active) return;
-          patients((list) => mergeResults(list, results));
-        }
-        if (!demo || mode === "calendar" || mode === "patients" || tab === 0) {
-          const next = await api.agenda();
-          if (active) acceptCalendar(next);
-        }
-        if (active) status("Conectado · Actualización automática");
-      } catch {
-        if (active) status("Sin conexión · Reintentando…");
-      }
-      if (active && followup && (mode === "tracking" || tab === 3)) {
-        try {
-          const data = await api.tracking();
-          if (active) {
-            setTracking(data);
-            offline(false);
-          }
-        } catch {
-          if (active) offline(true);
-        }
-      }
-      if (active) timeout = setTimeout(poll, cloud ? 15000 : 1500);
-    }
-    poll();
-    return () => {
-      active = false;
-      clearTimeout(timeout);
-    };
-  }, [ready, mode, tab, api, refresh, demo, followup, cloud]);
+  usePanelPolling({
+    ready,
+    mode,
+    tab,
+    api,
+    refresh,
+    demo,
+    followup,
+    cloud,
+    patients,
+    setCalendar,
+    status,
+    setTracking,
+    offline,
+  });
   const p = cases.find((c) => c.id === id),
     Dialog = dialogs[modal?.type];
+  const selected = mode === "sheet" || mode === "review" ? p?.id : null;
+  useEffect(() => {
+    if (!selected || p.loaded || failed === selected) return;
+    let active = true;
+    api
+      .detail(selected)
+      .then((fields) => {
+        if (active)
+          update(selected, (c) => ({
+            ...fields,
+            name: fields.name?.trim() || c.name,
+          }));
+      })
+      .catch(() => {
+        if (active) setFailed(selected);
+      });
+    return () => {
+      active = false;
+    };
+  }, [api, selected, p?.loaded, failed]);
+  useEffect(() => {
+    if (selected && p.loaded && noteFor === selected) {
+      setNoteFor(null);
+      open("note");
+    }
+  }, [selected, p?.loaded, noteFor]);
+  const latest = p?.recent?.at(-1);
+  const recorded = p?.records?.at(-1);
+  const stale = selected && p.loaded && latest &&
+    (!recorded || latest.at > recorded.at ||
+      (latest.at === recorded.at && latest.key !== recorded.key));
+  useEffect(() => {
+    if (!stale || failed === selected) return;
+    let active = true;
+    api
+      .history(selected)
+      .then((records) => {
+        if (active) update(selected, { records });
+      })
+      .catch(() => {
+        if (active) setFailed(selected);
+      });
+    return () => {
+      active = false;
+    };
+  }, [api, selected, stale, failed, latest?.at, latest?.key]);
   const value = {
     saveDraft(id, kind, fields) {
       api.draft(id, kind, fields, (text) =>
         update(id, (c) => ({
-          draftStatus: { ...c.draftStatus, [kind]: text },
+          draftStatus: { ...c.draftStatus, [kind]: draftMessages[text] },
         })),
       );
     },
@@ -245,9 +211,11 @@ export function Panel({ api, dates, demo, cloud = false }) {
       } catch (error) {
         if (!c.archived) setModal(modal);
         toast.error(
-          error.status === 422
-            ? "Hay sesiones en curso o futuras. Resolvelas antes de archivar."
-            : "No se pudo cambiar el estado de la ficha.",
+          error.code === "DRAFT_PENDING"
+            ? "No se archivó la ficha. Volvé a intentar para guardar el borrador."
+            : error.status === 422
+              ? "Hay sesiones en curso o futuras. Resolvelas antes de archivar."
+              : "No se pudo cambiar el estado de la ficha.",
         );
       }
     },
@@ -283,7 +251,7 @@ export function Panel({ api, dates, demo, cloud = false }) {
     open,
     close,
     update,
-    add: (c) => patients((list) => [...list, c]),
+    add: (c) => patients((list) => [...list, { ...c, loaded: true }]),
   };
   return (
     <Context.Provider value={value}>
@@ -300,7 +268,10 @@ export function Panel({ api, dates, demo, cloud = false }) {
         <aside id="agenda" hidden={!["review", "sheet"].includes(mode)}>
           {["review", "sheet"].includes(mode) && (
             <Sidebar
+              key={mode}
               choose={(c) => {
+                setNoteFor(null);
+                setFailed(null);
                 select(c.id);
                 navigate(0);
               }}
@@ -330,6 +301,15 @@ export function Panel({ api, dates, demo, cloud = false }) {
             <Calendar />
           ) : mode === "tracking" ? (
             <Tracking />
+          ) : p && (!p.loaded || stale) ? (
+            failed === id ? (
+              <section>
+                No pudimos cargar la ficha.{" "}
+                <button onClick={() => setFailed(null)}>Reintentar</button>
+              </section>
+            ) : (
+              <span role="status">Cargando ficha…</span>
+            )
           ) : p ? (
             <Sheet key={id} />
           ) : (

@@ -53,6 +53,36 @@ module.exports = function agenda(db, run, get, seedDemo) {
     },
     randomUUID,
   );
+  function persist(id, rows, cancelKey) {
+    if (cancelKey) {
+      for (const row of rows)
+        run("UPDATE sessions SET removed=? WHERE num=?", cancelKey, row.num);
+    } else {
+      for (const row of rows) {
+        const { num, start, minutes, series, seq, period } = row;
+        if (num)
+          run(
+            "UPDATE sessions SET start=?,minutes=?,series=?,period=?,removed=NULL WHERE num=?",
+            start,
+            minutes,
+            series,
+            period,
+            num,
+          );
+        else
+          run(
+            "INSERT INTO sessions(id,start,minutes,series,seq,period) VALUES(?,?,?,?,?,?)",
+            id,
+            start,
+            minutes,
+            series,
+            seq,
+            period,
+          );
+      }
+    }
+    run("UPDATE calendar_version SET version=version+1");
+  }
   function change(command) {
     db.exec("BEGIN IMMEDIATE");
     try {
@@ -61,35 +91,7 @@ module.exports = function agenda(db, run, get, seedDemo) {
         db.exec("ROLLBACK");
         return { error, conflict, ...list() };
       }
-      const { id } = command;
-      if (cancelKey) {
-        for (const row of rows)
-          run("UPDATE sessions SET removed=? WHERE num=?", cancelKey, row.num);
-      } else {
-        for (const row of rows) {
-          const { num, start, minutes, series, seq, period } = row;
-          if (num)
-            run(
-              "UPDATE sessions SET start=?,minutes=?,series=?,period=?,removed=NULL WHERE num=?",
-              start,
-              minutes,
-              series,
-              period,
-              num,
-            );
-          else
-            run(
-              "INSERT INTO sessions(id,start,minutes,series,seq,period) VALUES(?,?,?,?,?,?)",
-              id,
-              start,
-              minutes,
-              series,
-              seq,
-              period,
-            );
-        }
-      }
-      run("UPDATE calendar_version SET version=version+1");
+      persist(command.id, rows, cancelKey);
       db.exec("COMMIT");
       return { ...list(), undo: cancelKey, affected: rows.length };
     } catch (e) {

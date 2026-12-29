@@ -46,3 +46,57 @@ test("reintentar una operación confirmada conserva una ficha, una nota y un PDF
   await api.profile("note", id, note);
   assert.equal(store.profiles()[id].notes.length, 2);
 });
+
+for (const kind of ["note", "personal", "clinical"])
+  test("archivo espera el borrador de " + kind, async () => {
+    let offline = true;
+    const calls = [];
+    const api = consultation(
+      async (_, data) => {
+        calls.push(data);
+        if (offline && data.action === "draft") throw Error("sin red");
+        return { archived: true };
+      },
+      [],
+      {},
+      false,
+    );
+    api.draft("PAC-A", kind, { body: "uno" }, () => {});
+    api.draft("PAC-A", kind, { body: "dos" }, () => {});
+    for (let i = 0; i < 2; i++)
+      await assert.rejects(api.profile("archive", "PAC-A", {}), {
+        code: "DRAFT_PENDING",
+      });
+    offline = false;
+    await api.profile("archive", "PAC-A", {});
+    assert.deepEqual(
+      calls.map((c) => c.action),
+      ["draft", "draft", "draft", "archive"],
+    );
+    assert.ok(calls.slice(0, 3).every((c) => c.value.body === "dos"));
+  });
+
+test("un autoguardado fallido antes de archivar conserva el texto para reintentar", async () => {
+  const calls = [];
+  const failed = Promise.withResolvers();
+  const api = consultation(
+    async (_, data) => {
+      calls.push(data);
+      if (calls.length === 1) throw Error("desconectado");
+      return { archived: true };
+    },
+    [],
+    {},
+    false,
+  );
+  api.draft("PAC-A", "note", { body: "texto" }, (state) => {
+    if (state === "failed") failed.resolve();
+  });
+  await failed.promise;
+  await api.profile("archive", "PAC-A", {});
+  assert.deepEqual(
+    calls.map((c) => c.action),
+    ["draft", "draft", "archive"],
+  );
+  assert.deepEqual(calls[0], calls[1]);
+});

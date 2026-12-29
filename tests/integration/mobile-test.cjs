@@ -24,6 +24,7 @@ const { chromium } = require("playwright-core"),
       fullPage: true,
     });
     await panel.locator("#lookup").fill("lucia");
+    await panel.locator(".profile").first().waitFor();
     assert.equal(await panel.locator(".profile").count(), 1);
     await panel.getByText("Lucía Pereira", { exact: true }).click();
     const qr = panel.getByRole("button", {
@@ -73,7 +74,7 @@ const { chromium } = require("playwright-core"),
       .click();
     await panel.locator(".legend b").first().waitFor();
     assert.equal(await panel.locator(".legend b").first().textContent(), "0");
-    assert.equal(await panel.locator('circle[fill="#7354bb"]').count(), 2);
+    assert.equal(await panel.locator("svg.chart circle").count(), 2);
     await panel
       .getByRole("button", { name: "Seguimiento", exact: true })
       .click();

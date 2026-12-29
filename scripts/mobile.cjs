@@ -9,7 +9,12 @@ require("esbuild").buildSync({
   define: { "process.env.NODE_ENV": '"production"' },
 });
 require("esbuild").buildSync({
-  entryPoints: ["src/presentation/mobile/mobile.css"],
+  stdin: {
+    contents: '@import "./typography.css"; @import "./mobile/mobile.css";',
+    resolveDir: require("node:path").resolve("src/presentation"),
+    loader: "css",
+  },
+  loader: { ".woff2": "dataurl" },
   bundle: true,
   outfile: out + "/mobile.css",
 });

@@ -81,13 +81,15 @@ function createStore(
       throw e;
     }
   }
-  function results() {
+  function results(patientId) {
     const out = {};
     for (const r of db
       .prepare(
-        "SELECT id,at,answers,total,payload FROM responses LEFT JOIN routines USING(token) ORDER BY at,responses.rowid",
+        "SELECT id,at,answers,total,payload FROM responses LEFT JOIN routines USING(token) " +
+          (patientId ? "WHERE id=? " : "") +
+          "ORDER BY at,responses.rowid",
       )
-      .all())
+      .all(...(patientId ? [patientId] : [])))
       (out[r.id] ??= []).push({
         at: r.at,
         total: r.total,

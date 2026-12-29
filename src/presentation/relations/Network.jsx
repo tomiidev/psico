@@ -1,15 +1,17 @@
 import { useRef, useLayoutEffect, useState } from "react";
 import { networkView, geometry } from "../../domain/relations.mjs";
-export function Network({ groups, counts, trace, selected }) {
+export function Network({ groups, counts, trace, selected, onShowNotes }) {
   const { vertices, links, size } = networkView(groups, counts);
+  const dates = counts.reduce((a, b) => a + b, 0);
   const [positions, move] = useState({}),
+    [list, setList] = useState(false),
     [scale, zoom] = useState(1),
     frame = useRef(),
     drag = useRef();
   vertices.forEach((n) => Object.assign(n, positions[n.index]));
   function reset() {
     move({});
-    zoom(Math.max(0.78, Math.min(1, frame.current.clientWidth / size.width)));
+    zoom(Math.max(0.9, Math.min(1, frame.current.clientWidth / size.width)));
     frame.current.scrollTo(0, 0);
   }
   useLayoutEffect(reset, [size.width, size.height]);
@@ -27,6 +29,21 @@ export function Network({ groups, counts, trace, selected }) {
     );
   }
   const curves = links.map((link) => geometry(vertices, links, size, link));
+  function frequencies(values) {
+    return values.map(
+      (v, j) =>
+        (values.length === 1 ? "" : j ? "B " : "A ") +
+        v +
+        " de " +
+        counts[j] +
+        (counts[j] === 1 ? " fecha" : " fechas"),
+    );
+  }
+  const edge = links.find((_, i) => selected === "e" + i);
+  const vertex = vertices.find((n) => selected === "v" + n.index);
+  const incident =
+    vertex && links.filter((l) => l.from === vertex || l.to === vertex).length;
+  const focus = edge || vertex;
   function start(e, n) {
     if (e.button !== 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -43,18 +60,43 @@ export function Network({ groups, counts, trace, selected }) {
       ...prev,
       [d.n.index]: {
         x: Math.max(84, Math.min(size.width - 84, d.n.x + dx / scale)),
-        y: Math.max(42, Math.min(size.height - 42, d.n.y + dy / scale)),
+        y: Math.max(
+          links.some((l) => l.from.index === d.n.index && l.from === l.to)
+            ? 110
+            : 42,
+          Math.min(size.height - 42, d.n.y + dy / scale),
+        ),
       },
     }));
   }
   return (
     <>
+      <div className="mapStats">
+        <div>
+          <b>{vertices.length}</b>{" "}
+          {vertices.length === 1 ? "Evento" : "Eventos"}
+        </div>
+        <div>
+          <b>{links.length}</b> {links.length === 1 ? "Conexión" : "Conexiones"}
+        </div>
+        <div>
+          <b>{dates}</b> {dates === 1 ? "Fecha" : "Fechas"}
+        </div>
+      </div>
       <div className="row netTools">
-        <small>
-          Seleccioná un nodo o una conexión para ver sus notas. Arrastrá los
-          nodos para moverlos.
-        </small>
-        <div className="tools">
+        <div
+          className="tools mapSwitch"
+          role="group"
+          aria-label="Vista de relaciones"
+        >
+          <button aria-pressed={!list} onClick={() => setList(false)}>
+            Red
+          </button>
+          <button aria-pressed={list} onClick={() => setList(true)}>
+            Lista
+          </button>
+        </div>
+        <div className="tools" hidden={list}>
           <button
             id="lessZoom"
             aria-label="Alejar"
@@ -62,6 +104,7 @@ export function Network({ groups, counts, trace, selected }) {
           >
             −
           </button>
+          <output aria-label="Zoom">{Math.round(scale * 100)}%</output>
           <button
             id="moreZoom"
             aria-label="Acercar"
@@ -74,7 +117,75 @@ export function Network({ groups, counts, trace, selected }) {
           </button>
         </div>
       </div>
-      <div ref={frame} className="netWindow">
+      <div className="mapHint">
+        <span>
+          <b>Antes → Después</b> · Orden en la secuencia
+        </span>
+        <span>Se cuentan las fechas con secuencias, una vez por día.</span>
+        {!list && (
+          <span>
+            Más grosor = mayor frecuencia
+            {counts.length > 1 ? " · Línea punteada = sin registros" : ""}
+          </span>
+        )}
+      </div>
+      <div className="mapFocus" aria-live="polite">
+        {focus ? (
+          <>
+            <div>
+              <b>{edge ? edge.labels.join(" → ") : vertex.label}</b>
+              <small>
+                {edge
+                  ? (counts.length === 1 ? "Se registró en " : "") +
+                    frequencies(edge.values).join(" · ")
+                  : incident === 1
+                    ? "1 conexión directa"
+                    : incident + " conexiones directas"}
+              </small>
+            </div>
+            <button className="link" onClick={onShowNotes}>
+              Ver {focus.ids.size} {focus.ids.size === 1 ? "nota" : "notas"} ↓
+            </button>
+            <button
+              className="link"
+              onClick={attrs(selected, focus.ids, "").onClick}
+            >
+              Quitar selección
+            </button>
+          </>
+        ) : (
+          <small>
+            {list
+              ? "Elegí una conexión para ver sus notas."
+              : "Elegí un evento o una frecuencia para ver sus notas. Podés arrastrar los eventos."}
+          </small>
+        )}
+      </div>
+      {list && (
+        <div className="connectionList">
+          {links.map(({ labels, ids, status, values }, i) => (
+            <button
+              key={i}
+              {...attrs("e" + i, ids, "connectionRow change" + status)}
+            >
+              <b>{labels.join(" → ")}</b>
+              <span className="frequencyList">
+                {frequencies(values).map((label, j) => (
+                  <span key={j}>
+                    {label}
+                    <span className="frequencyTrack">
+                      <span
+                        style={{ width: (values[j] / counts[j]) * 100 + "%" }}
+                      />
+                    </span>
+                  </span>
+                ))}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+      <div ref={frame} className="netWindow" hidden={list}>
         <div
           className="netSize"
           style={{ width: size.width * scale, height: size.height * scale }}
@@ -127,13 +238,7 @@ export function Network({ groups, counts, trace, selected }) {
             </svg>
             {links.map(
               ({ from, to, status, ids, labels, values, rates }, i) => {
-                const text = values.map(
-                  (v, j) =>
-                    (values.length === 1 ? "" : j ? "B " : "A ") +
-                    v +
-                    "/" +
-                    counts[j],
-                );
+                const text = frequencies(values);
                 return (
                   <button
                     key={i}
