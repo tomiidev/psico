@@ -28,9 +28,25 @@ function PageControls({ result, setPage }) {
 function usePatientPage(group) {
   const { api, demo, mode, query, cases } = usePanel();
   const review = mode === "review";
-  const [page, setPage] = useState(1);
-  const [result, setResult] = useState(null);
-  const [attempt, retry] = useState(0);
+  const [{ page, result, attempt }, setState] = useState({
+    page: 1,
+    result: null,
+    attempt: 0,
+  });
+  const setPage = (nextPage) =>
+    setState((previous) => {
+      const page =
+        typeof nextPage === "function" ? nextPage(previous.page) : nextPage;
+      return page === previous.page && !previous.result
+        ? previous
+        : { ...previous, page, result: null };
+    });
+  const retry = () =>
+    setState((previous) => ({
+      ...previous,
+      result: null,
+      attempt: previous.attempt + 1,
+    }));
   const directory = JSON.stringify(
     cases.map((c) => [c.id, c.name, c.archived]),
   );
@@ -50,7 +66,9 @@ function usePatientPage(group) {
       : "";
   useEffect(() => {
     let active = true;
-    setResult(null);
+    setState((previous) =>
+      previous.result ? { ...previous, result: null } : previous,
+    );
     const timer = setTimeout(
       async () => {
         try {
@@ -63,11 +81,18 @@ function usePatientPage(group) {
             pending: demo && pendingIds ? JSON.parse(pendingIds) : undefined,
           });
           if (active) {
-            setResult(next);
-            setPage(next.page);
+            setState((previous) =>
+              previous.page === next.page && previous.result === next
+                ? previous
+                : { ...previous, page: next.page, result: next },
+            );
           }
         } catch {
-          if (active) setResult({ error: true });
+          if (active)
+            setState((previous) => ({
+              ...previous,
+              result: { error: true },
+            }));
         }
       },
       query ? 180 : 0,
@@ -113,7 +138,7 @@ export function Sidebar({ choose }) {
         {!result ? (
           <span role="status">Cargando…</span>
         ) : result.error ? (
-          <button onClick={() => retry((n) => n + 1)}>Reintentar carga</button>
+          <button onClick={retry}>Reintentar carga</button>
         ) : rows.length ? (
           rows.map((c) => (
             <button

@@ -1,7 +1,37 @@
-import { createContext, useContext, useEffect, useRef } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { initials } from "../../domain/patient.mjs";
 export const Context = createContext(null);
+const TrackingContext = createContext(null);
 export const usePanel = () => useContext(Context);
+export const usePanelTracking = () => useContext(TrackingContext);
+export function TrackingProvider({ children }) {
+  const [tracking, setTracking] = useState({ plans: [], history: [] });
+  const [trackingError, setTrackingError] = useState(false);
+  const updateTracking = useCallback((next) => {
+    setTracking((current) =>
+      JSON.stringify(current) === JSON.stringify(next) ? current : next,
+    );
+  }, []);
+  return (
+    <TrackingContext.Provider
+      value={{
+        tracking,
+        trackingError,
+        setTracking: updateTracking,
+        setTrackingError,
+      }}
+    >
+      {children}
+    </TrackingContext.Provider>
+  );
+}
 export function Modal({ children, busy, labelledBy, describedBy }) {
   const ref = useRef(null),
     { close } = usePanel();

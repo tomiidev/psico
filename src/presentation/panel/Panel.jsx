@@ -1,7 +1,7 @@
 import { Header } from "./Header";
 import { Notifications, toast } from "../Notifications";
 import { useState, useEffect } from "react";
-import { Context, Modal } from "./context";
+import { Context, Modal, TrackingProvider, usePanelTracking } from "./context";
 import { usePanelPolling } from "./usePanelPolling";
 import { usePanelSession, draftMessages } from "./usePanelSession";
 import { schedule, today } from "../../domain/calendar.mjs";
@@ -22,12 +22,20 @@ const dialogs = {
   invite: Invitation,
   programAssign: ProgramAssignment,
 };
+function PanelPoller(props) {
+  const { setTracking, setTrackingError } = usePanelTracking();
+  usePanelPolling({
+    ...props,
+    setTracking,
+    offline: setTrackingError,
+  });
+  return null;
+}
+
 export function Panel({ api, dates, demo, cloud = false }) {
   const followup = demo || cloud;
   const [cases, patients] = useState([]),
-    [calendar, setCalendar] = useState({ version: 0, rows: [] }),
-    [tracking, setTracking] = useState({ plans: [], history: [] }),
-    [trackingError, offline] = useState(false);
+    [calendar, setCalendar] = useState({ version: 0, rows: [] });
   const [mode, setMode] = useState("patients"),
     [id, select] = useState(null),
     [tab, navigate] = useState(0),
@@ -124,21 +132,6 @@ export function Panel({ api, dates, demo, cloud = false }) {
       active = false;
     };
   }, [api, attempt]);
-  usePanelPolling({
-    ready,
-    mode,
-    tab,
-    api,
-    refresh,
-    demo,
-    followup,
-    cloud,
-    patients,
-    setCalendar,
-    status,
-    setTracking,
-    offline,
-  });
   const p = cases.find((c) => c.id === id),
     Dialog = dialogs[modal?.type];
   const selected = mode === "sheet" || mode === "review" ? p?.id : null;
@@ -250,8 +243,6 @@ export function Panel({ api, dates, demo, cloud = false }) {
     calendar,
     acceptCalendar,
     ...schedule(calendar, cases),
-    tracking,
-    trackingError,
     sync,
     refresh: () => syncNow((n) => n + 1),
     open,
@@ -260,93 +251,108 @@ export function Panel({ api, dates, demo, cloud = false }) {
     add: (c) => patients((list) => [...list, { ...c, loaded: true }]),
   };
   return (
-    <Context.Provider value={value}>
-      <Header
-        demo={demo}
-        programsAvailable={cloud}
-        followup={followup}
-        cases={cases}
-        mode={mode}
-        switchMode={switchMode}
-      />
+    <TrackingProvider>
+      <Context.Provider value={value}>
+        <PanelPoller
+          ready={ready}
+          mode={mode}
+          tab={tab}
+          api={api}
+          refresh={refresh}
+          demo={demo}
+          followup={followup}
+          cloud={cloud}
+          patients={patients}
+          setCalendar={setCalendar}
+          status={status}
+        />
+        <Header
+          demo={demo}
+          programsAvailable={cloud}
+          followup={followup}
+          cases={cases}
+          mode={mode}
+          switchMode={switchMode}
+        />
 
-      {!Dialog && reminder}
-      <div className="shell">
-        <aside id="agenda" hidden={!["review", "sheet"].includes(mode)}>
-          {["review", "sheet"].includes(mode) && (
-            <Sidebar
-              key={mode}
-              choose={(c) => {
-                setNoteFor(null);
-                setFailed(null);
-                select(c.id);
-                navigate(0);
-              }}
-            />
-          )}
-        </aside>
-        <main id="detail">
-          {ready === "loading" ? (
-            <span className="loading" role="status">
-              Cargando…
-            </span>
-          ) : ready === "error" ? (
-            <section>
-              No pudimos cargar las fichas.{" "}
-              <button
-                onClick={() => {
-                  loaded("loading");
-                  retry((n) => n + 1);
+        {!Dialog && reminder}
+        <div className="shell">
+          <aside id="agenda" hidden={!["review", "sheet"].includes(mode)}>
+            {["review", "sheet"].includes(mode) && (
+              <Sidebar
+                key={mode}
+                choose={(c) => {
+                  setNoteFor(null);
+                  setFailed(null);
+                  select(c.id);
+                  navigate(0);
                 }}
-              >
-                Reintentar
-              </button>
-            </section>
-          ) : mode === "patients" ? (
-            <Directory />
-          ) : mode === "calendar" ? (
-            <Calendar />
-          ) : mode === "tracking" ? (
-            <Tracking />
-          ) : mode === "programs" ? (
-            <Programs />
-          ) : p && (!p.loaded || stale) ? (
-            failed === id ? (
+              />
+            )}
+          </aside>
+          <main id="detail">
+            {ready === "loading" ? (
+              <span className="loading" role="status">
+                Cargando…
+              </span>
+            ) : ready === "error" ? (
               <section>
-                No pudimos cargar la ficha.{" "}
-                <button onClick={() => setFailed(null)}>Reintentar</button>
+                No pudimos cargar las fichas.{" "}
+                <button
+                  onClick={() => {
+                    loaded("loading");
+                    retry((n) => n + 1);
+                  }}
+                >
+                  Reintentar
+                </button>
               </section>
+            ) : mode === "patients" ? (
+              <Directory />
+            ) : mode === "calendar" ? (
+              <Calendar />
+            ) : mode === "tracking" ? (
+              <Tracking />
+            ) : mode === "programs" ? (
+              <Programs />
+            ) : p && (!p.loaded || stale) ? (
+              failed === id ? (
+                <section>
+                  No pudimos cargar la ficha.{" "}
+                  <button onClick={() => setFailed(null)}>Reintentar</button>
+                </section>
+              ) : (
+                <span role="status">Cargando ficha…</span>
+              )
+            ) : p ? (
+              <Sheet key={id} />
             ) : (
-              <span role="status">Cargando ficha…</span>
-            )
-          ) : p ? (
-            <Sheet key={id} />
-          ) : (
-            <section>Sin cambios pendientes.</section>
-          )}
-        </main>
-      </div>
-      <footer>
-        Apoyo descriptivo. No emite diagnósticos ni sustituye el criterio
-        profesional. Sin vigilancia de urgencias.
-        {demo && " Demo · Respuestas guardadas en el servidor local."}
-      </footer>
-      {Dialog ? (
-        <Modal
-          key={
-            modal.type + (modal.program?.id ?? "") + (modal.patient?.id ?? "")
-          }
-          busy={modal.busy}
-          labelledBy={modal.labelledBy}
-          describedBy={modal.describedBy}
-        >
-          {reminder}
-          <Dialog {...modal} />
+              <section>Sin cambios pendientes.</section>
+            )}
+          </main>
+        </div>
+        <footer>
+          Apoyo descriptivo. No emite diagnósticos ni sustituye el criterio
+          profesional. Sin vigilancia de urgencias.
+          {demo && " Demo · Respuestas guardadas en el servidor local."}
+        </footer>
+        {Dialog ? (
+          <Modal
+            key={
+              modal.type + (modal.program?.id ?? "") + (modal.patient?.id ?? "")
+            }
+            busy={modal.busy}
+            labelledBy={modal.labelledBy}
+            describedBy={modal.describedBy}
+          >
+            {reminder}
+            <Dialog {...modal} />
+            <Notifications />
+          </Modal>
+        ) : (
           <Notifications />
-        </Modal>
-      ) : (
-        <Notifications />
-      )}
-    </Context.Provider>
+        )}
+      </Context.Provider>
+    </TrackingProvider>
   );
 }

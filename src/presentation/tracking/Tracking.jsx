@@ -2,7 +2,7 @@ import { RoutineResponse } from "./RoutineResponse";
 import { validationFeedback } from "../formValidation";
 import { toast } from "../Notifications";
 import { useEffect, useState, useRef } from "react";
-import { usePanel, Title } from "../panel/context";
+import { usePanel, usePanelTracking, Title } from "../panel/context";
 import {
   parseLocalDateTime,
   localDate,
@@ -66,7 +66,8 @@ function HistoryResponse({ patient, entry }) {
 }
 
 export function Widget() {
-  const { p, open, sync, tracking, trackingError } = usePanel();
+  const { p, open, sync } = usePanel();
+  const { tracking, trackingError } = usePanelTracking();
   const last = p.records?.at(-1);
   const plan = tracking.plans.find((x) => x.id === p.id);
   return (
@@ -239,8 +240,9 @@ export function Invitation() {
   );
 }
 export function FollowUp() {
-  const { p, tracking, trackingError, open } = usePanel(),
-    plan = tracking.plans.find((x) => x.id === p.id);
+  const { p, open } = usePanel();
+  const { tracking, trackingError } = usePanelTracking();
+  const plan = tracking.plans.find((x) => x.id === p.id);
   return (
     <>
       <section>
@@ -289,15 +291,11 @@ export function FollowUp() {
   );
 }
 export function Tracking() {
+  const { cases, go, filter, setFilter, open } = usePanel();
   const {
     tracking: { plans, history, live },
-    cases,
-    go,
-    filter,
-    setFilter,
-    open,
     trackingError,
-  } = usePanel();
+  } = usePanelTracking();
   const [query, setQuery] = useState("");
   const byId = new Map(cases.map((c) => [c.id, c]));
   const plansById = new Map(plans.map((plan) => [plan.id, plan]));
@@ -541,16 +539,11 @@ function normalizeName(name) {
 }
 
 export function Configuration({ id }) {
+  const { cloud, cases, api, update, close, refresh } = usePanel();
   const {
-      cloud,
-      cases,
-      api,
-      tracking: { plans, live },
-      update,
-      close,
-      refresh,
-    } = usePanel(),
-    plan = plans.find((x) => x.id === id);
+    tracking: { plans, live },
+  } = usePanelTracking();
+  const plan = plans.find((x) => x.id === id);
   const [contact, set] = useState(),
     [error, warn] = useState(""),
     [pendingAction, lock] = useState(null),

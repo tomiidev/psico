@@ -152,7 +152,8 @@ export function newPatient(id, fields) {
   };
 }
 export function mergeResults(cases, results) {
-  return cases.map((c) => {
+  let changed = false;
+  const merged = cases.map((c) => {
     const summary = results[c.id];
     if (summary?.recent) {
       const last = summary.recent.at(-1);
@@ -160,19 +161,45 @@ export function mergeResults(cases, results) {
       const seen = last.key
         ? summary.reviewed
         : last.at === previous?.at && c.seen;
+      if (
+        sameRecords(c.recent, summary.recent) &&
+        sameRecords(c.check, summary.check) &&
+        c.seen === seen
+      )
+        return c;
+      changed = true;
       return { ...c, recent: summary.recent, check: summary.check, seen };
     }
     const records = summary || [];
     if (records[0]?.key) {
       const seen = records.every((r) => r.reviewed);
-      return records.at(-1).key === c.records?.at(-1)?.key && seen === c.seen
-        ? c
-        : { ...c, records, seen };
+      if (sameRecords(c.records, records) && seen === c.seen) return c;
+      changed = true;
+      return { ...c, records, seen };
     }
-    return records.at(-1)?.at === c.records?.at(-1)?.at
-      ? c
-      : { ...c, records, seen: false };
+    if (sameRecords(c.records, records)) return c;
+    changed = true;
+    return { ...c, records, seen: false };
   });
+  return changed ? merged : cases;
+}
+
+function sameRecords(previous = [], next = []) {
+  if (Object.is(previous, next)) return true;
+  if (!Array.isArray(previous) || !Array.isArray(next)) return false;
+  return (
+    previous.length === next.length &&
+    previous.every((record, index) => {
+      const other = next[index];
+      if (Object.is(record, other)) return true;
+      if (!record || !other || typeof record !== "object") return false;
+      const keys = Object.keys(record);
+      return (
+        keys.length === Object.keys(other).length &&
+        keys.every((key) => Object.is(record[key], other[key]))
+      );
+    })
+  );
 }
 export function prepareNote(body, events, sessionDay) {
   const path = events.map((event) => event.trim());

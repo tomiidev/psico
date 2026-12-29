@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Title, usePanel } from "../panel/context";
+import { Title, usePanel, usePanelTracking } from "../panel/context";
 import { toast } from "../Notifications";
 import { stamp } from "../../domain/calendar.mjs";
 
@@ -25,7 +25,8 @@ const blank = () => ({
 });
 
 export function Programs() {
-  const { tracking, cases, api, refresh, trackingError, open } = usePanel();
+  const { cases, api, refresh, open } = usePanel();
+  const { tracking, trackingError } = usePanelTracking();
   const templates = tracking.programs ?? [],
     assignments = tracking.assignments ?? [];
   const [filter, setFilter] = useState("Todos"),
@@ -597,7 +598,8 @@ function ProgramGrid({ title, subtitle, items, onOpen, onEdit }) {
 }
 
 export function PatientPrograms({ patient }) {
-  const { tracking, open } = usePanel();
+  const { open } = usePanel();
+  const { tracking } = usePanelTracking();
   const templates = tracking.programs ?? [];
   const assignments = (tracking.assignments ?? []).filter(
     (a) => a.id === patient.id,
@@ -611,7 +613,10 @@ export function PatientPrograms({ patient }) {
         <div>
           <span className="eyebrow">UN PASO A LA VEZ</span>
           <h2>Programas</h2>
-          <p>Propuestas para acompañar el proceso de {patient.name} entre sesiones.</p>
+          <p>
+            Propuestas para acompañar el proceso de {patient.name} entre
+            sesiones.
+          </p>
         </div>
       </div>
       {templates.length ? (
@@ -641,12 +646,17 @@ export function PatientPrograms({ patient }) {
               Preparar envío <span aria-hidden="true">→</span>
             </button>
           </div>
-          <p className="patientProgramHint">Podés revisar el contenido y el contacto antes de enviarla.</p>
+          <p className="patientProgramHint">
+            Podés revisar el contenido y el contacto antes de enviarla.
+          </p>
         </div>
       ) : (
         <div className="programEmpty">
           <h3>Todavía no hay propuestas para elegir</h3>
-          <p>Cuando guardes una plantilla en Programas, vas a poder asignarla desde acá.</p>
+          <p>
+            Cuando guardes una plantilla en Programas, vas a poder asignarla
+            desde acá.
+          </p>
         </div>
       )}
       {assignments.length ? (
@@ -672,7 +682,9 @@ export function PatientPrograms({ patient }) {
               </div>
               {a.payload.activities?.length > 0 && (
                 <details>
-                  <summary>Ver las {a.payload.activities.length} actividades</summary>
+                  <summary>
+                    Ver las {a.payload.activities.length} actividades
+                  </summary>
                   <ol>
                     {a.payload.activities.map((x, i) => (
                       <li key={i}>{x}</li>
@@ -713,18 +725,32 @@ export function PatientPrograms({ patient }) {
 }
 
 export function ProgramAssignment({ program, patient: initialPatient }) {
-  const { api, cases, tracking, refresh, close } = usePanel();
+  const { api, cases, refresh, close } = usePanel();
+  const { tracking } = usePanelTracking();
   const [query, setQuery] = useState("");
-  const [patients, setPatients] = useState([]);
-  const [page, setPage] = useState(0);
-  const [pages, setPages] = useState(1);
-  const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const [selected, setSelected] = useState(initialPatient || null);
-  const [email, setEmail] = useState(initialPatient?.email || "");
-  const [emailSaved, setEmailSaved] = useState(!!initialPatient?.email);
-  const [contactBusy, setContactBusy] = useState(false);
+  const [directory, setDirectory] = useState({
+    patients: [],
+    page: 0,
+    pages: 1,
+    loading: false,
+    error: false,
+    attempt: 0,
+  });
+  const {
+    patients,
+    page,
+    pages,
+    loading,
+    error: loadError,
+    attempt,
+  } = directory;
+  const [recipient, setRecipient] = useState({
+    selected: initialPatient || null,
+    email: initialPatient?.email || "",
+    emailSaved: !!initialPatient?.email,
+    busy: false,
+  });
+  const { selected, email, emailSaved, busy: contactBusy } = recipient;
   const [saving, setSaving] = useState(false);
   const pageLock = useRef(false);
   const contactRequest = useRef(0);
@@ -735,25 +761,33 @@ export function ProgramAssignment({ program, patient: initialPatient }) {
     let active = true;
     const timer = setTimeout(
       async () => {
-        setLoading(true);
-        setLoadError(false);
-        setPage(0);
-        setPages(1);
-        setPatients([]);
+        setDirectory((current) => ({
+          ...current,
+          loading: true,
+          error: false,
+          page: 0,
+          pages: 1,
+          patients: [],
+        }));
         try {
           const result = await api.patientPage({ group: 0, query, page: 1 });
           if (!active) return;
-          setPatients(
-            result.ids
+          setDirectory((current) => ({
+            ...current,
+            patients: result.ids
               .map((id) => casesRef.current.find((item) => item.id === id))
               .filter(Boolean),
-          );
-          setPage(result.page);
-          setPages(result.pages);
+            page: result.page,
+            pages: result.pages,
+            loading: false,
+          }));
         } catch {
-          if (active) setLoadError(true);
-        } finally {
-          if (active) setLoading(false);
+          if (active)
+            setDirectory((current) => ({
+              ...current,
+              error: true,
+              loading: false,
+            }));
         }
       },
       query ? 180 : 0,
@@ -767,8 +801,7 @@ export function ProgramAssignment({ program, patient: initialPatient }) {
   async function loadNext() {
     if (loading || loadError || page >= pages || pageLock.current) return;
     pageLock.current = true;
-    setLoading(true);
-    setLoadError(false);
+    setDirectory((current) => ({ ...current, loading: true, error: false }));
     try {
       const nextPage = page + 1;
       const result = await api.patientPage({
@@ -779,38 +812,57 @@ export function ProgramAssignment({ program, patient: initialPatient }) {
       const next = result.ids
         .map((id) => casesRef.current.find((item) => item.id === id))
         .filter(Boolean);
-      setPatients((current) => {
-        const seen = new Set(current.map((item) => item.id));
-        return [...current, ...next.filter((item) => !seen.has(item.id))];
+      setDirectory((current) => {
+        const seen = new Set(current.patients.map((item) => item.id));
+        return {
+          ...current,
+          patients: [
+            ...current.patients,
+            ...next.filter((item) => !seen.has(item.id)),
+          ],
+          page: result.page,
+          pages: result.pages,
+          loading: false,
+        };
       });
-      setPage(result.page);
-      setPages(result.pages);
     } catch {
-      setLoadError(true);
+      setDirectory((current) => ({
+        ...current,
+        error: true,
+        loading: false,
+      }));
     } finally {
       pageLock.current = false;
-      setLoading(false);
     }
   }
 
   async function choose(patient) {
     const requestId = ++contactRequest.current;
-    setSelected(patient);
-    setEmail(patient.email || "");
-    setEmailSaved(!!patient.email);
-    setContactBusy(true);
+    setRecipient({
+      selected: patient,
+      email: patient.email || "",
+      emailSaved: !!patient.email,
+      busy: true,
+    });
     try {
       const detail = await api.detail(patient.id);
       if (contactRequest.current !== requestId) return;
-      setEmail(detail.email || "");
-      setEmailSaved(!!detail.email);
+      setRecipient((current) => ({
+        ...current,
+        email: detail.email || "",
+        emailSaved: !!detail.email,
+      }));
     } catch {
       if (contactRequest.current === requestId) {
-        setEmail(patient.email || "");
-        setEmailSaved(!!patient.email);
+        setRecipient((current) => ({
+          ...current,
+          email: patient.email || "",
+          emailSaved: !!patient.email,
+        }));
       }
     } finally {
-      if (contactRequest.current === requestId) setContactBusy(false);
+      if (contactRequest.current === requestId)
+        setRecipient((current) => ({ ...current, busy: false }));
     }
   }
 
@@ -896,7 +948,12 @@ export function ProgramAssignment({ program, patient: initialPatient }) {
           <button
             type="button"
             className="programListStatus"
-            onClick={() => setAttempt((n) => n + 1)}
+            onClick={() =>
+              setDirectory((current) => ({
+                ...current,
+                attempt: current.attempt + 1,
+              }))
+            }
           >
             No se pudo cargar. Reintentar
           </button>
@@ -921,7 +978,12 @@ export function ProgramAssignment({ program, patient: initialPatient }) {
             maxLength="254"
             value={email}
             disabled={!selected || contactBusy}
-            onChange={(event) => setEmail(event.target.value)}
+            onChange={(event) =>
+              setRecipient((current) => ({
+                ...current,
+                email: event.target.value,
+              }))
+            }
             placeholder={contactBusy ? "Cargando email…" : "nombre@correo.com"}
           />
         </label>
