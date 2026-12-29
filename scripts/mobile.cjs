@@ -8,5 +8,9 @@ require("esbuild").buildSync({
   outfile: out + "/patient.js",
   define: { "process.env.NODE_ENV": '"production"' },
 });
-for (const file of ["mobile.css", "patient.html"])
-  fs.copyFileSync("src/presentation/mobile/" + file, out + "/" + file);
+require("esbuild").buildSync({
+  entryPoints: ["src/presentation/mobile/mobile.css"],
+  bundle: true,
+  outfile: out + "/mobile.css",
+});
+fs.copyFileSync("src/presentation/mobile/patient.html", out + "/patient.html");

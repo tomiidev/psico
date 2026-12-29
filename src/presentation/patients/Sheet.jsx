@@ -1,3 +1,5 @@
+import identity from "../../domain/identity.cjs";
+import { toast } from "../Notifications";
 import { useState, Fragment } from "react";
 import { usePanel, Title, Portrait } from "../panel/context";
 import { newPatient } from "../../application/consultation.mjs";
@@ -146,8 +148,38 @@ function Overview() {
   );
 }
 
-const normalize = (s) =>
-  s.trim().normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+export function ArchiveConfirmation({
+  patient,
+  busy,
+  labelledBy,
+  describedBy,
+}) {
+  const { archive, close } = usePanel();
+  return (
+    <>
+      <h2 id={labelledBy}>¿Archivar paciente?</h2>
+      <p id={describedBy}>
+        La ficha de <strong>{patient.name || patient.id}</strong> pasará a
+        Archivados. Podés reactivarla desde Pacientes.
+      </p>
+      <div className="row actions">
+        <button type="button" disabled={busy} onClick={close}>
+          Cancelar
+        </button>
+        <button
+          type="button"
+          className="destructive"
+          disabled={busy}
+          aria-busy={busy}
+          onClick={() => archive(patient)}
+        >
+          Archivar ficha
+        </button>
+      </div>
+    </>
+  );
+}
+
 export function PatientForm({ type }) {
   const {
     demo,
@@ -157,20 +189,33 @@ export function PatientForm({ type }) {
     api,
     add,
     update,
-    flash,
     go,
     close,
     saveDraft,
-    archive,
+    open,
   } = usePanel();
   const create = type === "create",
     clinical = type === "clinical";
-  const [busy, lock] = useState(false),
+  const [pendingAction, lock] = useState(null),
+    busy = pendingAction !== null,
     [error, warn] = useState(""),
     [draft, edit] = useState({});
   const buffer = create ? draft : p.buffers?.[type];
   const values = buffer || (clinical ? p.clinical : p) || {};
+
+  const [errors, setErrors] = useState({});
+  const matches = clinical
+    ? []
+    : identity.duplicateFields(cases, values, create ? undefined : p.id);
+  const labels = { name: "nombre", email: "correo", phone: "teléfono" };
+  const similar = matches.length
+    ? "Posible duplicado. Hay coincidencias en " +
+      matches.map((key) => labels[key]).join(", ") +
+      ". Revisá las fichas antes de continuar."
+    : "";
   function change(e) {
+    const key = e.currentTarget.name;
+    setErrors((prev) => ({ ...prev, [key]: undefined }));
     const data = Object.fromEntries(new FormData(e.currentTarget.form));
     warn("");
     if (create) edit(data);
@@ -184,9 +229,26 @@ export function PatientForm({ type }) {
     const note = e.nativeEvent.submitter?.name === "note";
     const fields = Object.fromEntries(new FormData(e.currentTarget));
     for (const k in fields) fields[k] = fields[k].trim();
-    if (!clinical && !fields.name) return warn("Ingresá un nombre.");
+
+    if (!clinical) {
+      const issues = identity.identityErrors(fields);
+      const form = e.currentTarget;
+      if (form.elements.birth?.validity.badInput)
+        issues.birth = "Completá la fecha de nacimiento o dejala vacía.";
+      if (form.elements.email.validity.typeMismatch)
+        issues.email = "Ingresá un correo válido, como nombre@ejemplo.com.";
+      setErrors(issues);
+      const first = Object.keys(issues)[0];
+      if (first) return form.elements[first].focus();
+      if (
+        similar &&
+        matches.some((key) => create || fields[key] !== p[key]) &&
+        !window.confirm(similar + " ¿Querés guardar de todos modos?")
+      )
+        return;
+    }
     if (create) Object.assign(fields, { phone: "", birth: "" });
-    lock(true);
+    lock(note ? "note" : "save");
     try {
       const { id, paused } = await api.profile(
         type,
@@ -204,7 +266,7 @@ export function PatientForm({ type }) {
           buffers: { ...c.buffers, [type]: null },
           draftStatus: { ...c.draftStatus, [type]: null },
         }));
-      flash(
+      toast.success(
         followup && paused
           ? "Datos guardados. Seguimiento pausado."
           : create
@@ -214,7 +276,7 @@ export function PatientForm({ type }) {
     } catch {
       warn("No se pudo guardar. Revisá los datos y la conexión.");
     } finally {
-      lock(false);
+      lock(null);
     }
   }
   const field = (name, label, type = "text", props = {}) => (
@@ -226,12 +288,19 @@ export function PatientForm({ type }) {
         value={values[name] || ""}
         disabled={busy}
         onChange={change}
+        aria-invalid={!!errors[name]}
+        aria-describedby={errors[name] ? "issue-" + name : undefined}
         {...props}
       />
+      {errors[name] && (
+        <small role="alert" id={"issue-" + name}>
+          {errors[name]}
+        </small>
+      )}
     </label>
   );
   const form = (
-    <form onSubmit={save} className={clinical ? "clinical" : ""}>
+    <form noValidate onSubmit={save} className={clinical ? "clinical" : ""}>
       {clinical ? (
         Object.entries({
           reason: "Motivo de consulta",
@@ -252,7 +321,7 @@ export function PatientForm({ type }) {
         ))
       ) : (
         <>
-          {field("name", "Nombre y apellido", "text", {
+          {field("name", "Nombre", "text", {
             required: true,
             maxLength: 90,
             autoComplete: "off",
@@ -270,29 +339,36 @@ export function PatientForm({ type }) {
             <div className="pair">
               {field("phone", "Teléfono", "tel", { maxLength: 40 })}
               {field("birth", "Fecha de nacimiento", "date", {
-                max: new Date().toISOString().slice(0, 10),
+                max: identity.todayUY(),
               })}
             </div>
           )}
         </>
       )}
+      {!clinical && (
+        <p role="status" id="similar">
+          {similar}
+        </p>
+      )}
       {create ? (
         <>
-          <p id="similar">
-            {cases.some(
-              (c) => normalize(c.name) === normalize(values.name || ""),
-            ) &&
-              "Ya existe una ficha con este nombre. Verificá si es la misma persona."}
-          </p>
           <small>
             Usá datos ficticios. Crear la ficha no envía correos. Sin
             diagnóstico ni atención de urgencias.
           </small>
           <div className="row actions">
-            <button disabled={busy} className="primary">
+            <button
+              aria-busy={pendingAction === "save"}
+              disabled={busy}
+              className="primary"
+            >
               Crear ficha
             </button>
-            <button disabled={busy} name="note">
+            <button
+              aria-busy={pendingAction === "note"}
+              disabled={busy}
+              name="note"
+            >
               Crear y escribir nota
             </button>
           </div>
@@ -300,7 +376,7 @@ export function PatientForm({ type }) {
         </>
       ) : (
         <div className="row">
-          <button className="primary" disabled={busy}>
+          <button className="primary" aria-busy={busy} disabled={busy}>
             Guardar cambios
           </button>
           <small role="alert">
@@ -337,7 +413,13 @@ export function PatientForm({ type }) {
           type="button"
           className="danger"
           disabled={busy}
-          onClick={() => archive(p)}
+          onClick={() =>
+            open("archive", {
+              patient: p,
+              labelledBy: "archive-title",
+              describedBy: "archive-description",
+            })
+          }
         >
           Archivar paciente
         </button>
@@ -347,7 +429,7 @@ export function PatientForm({ type }) {
 }
 
 function Documents() {
-  const { p, update, api, flash, cloud } = usePanel(),
+  const { p, update, api, cloud } = usePanel(),
     maxMB = cloud ? 3 : 5,
     [status, set] = useState("");
   async function upload(e) {
@@ -369,7 +451,7 @@ function Documents() {
       });
       update(p.id, (c) => ({ docs: [doc, ...(c.docs || [])] }));
       set("");
-      flash("Documento adjuntado");
+      toast.success("Documento adjuntado");
     } catch {
       set(
         "No se pudo guardar. Verificá que sea un PDF de hasta " +
@@ -387,7 +469,7 @@ function Documents() {
         PDF de hasta {maxMB} MB. Usá solo documentos ficticios sin
         identificadores.
       </p>
-      <label className="upload">
+      <label className="upload" aria-busy={status === "Guardando…"}>
         Adjuntar PDF
         <input
           type="file"

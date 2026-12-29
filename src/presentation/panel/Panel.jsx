@@ -1,15 +1,17 @@
+import { Notifications, toast } from "../Notifications";
 import { useState, useEffect, useRef } from "react";
 import { Context, Modal } from "./context";
 import { mergeResults } from "../../application/consultation.mjs";
 import { schedule, today } from "../../domain/calendar.mjs";
 import { pending } from "../../domain/clinical.mjs";
 import { Directory, Sidebar } from "../patients/Directory";
-import { Sheet, PatientForm } from "../patients/Sheet";
+import { Sheet, PatientForm, ArchiveConfirmation } from "../patients/Sheet";
 import { Editor } from "../patients/Notes";
 import { Calendar, Booking } from "../agenda/Calendar";
 import { Tracking, Configuration, Invitation } from "../tracking/Tracking";
 
 const dialogs = {
+  archive: ArchiveConfirmation,
   create: PatientForm,
   note: Editor,
   booking: Booking,
@@ -31,7 +33,6 @@ export function Panel({ api, dates, demo, cloud = false }) {
   const [compact, toggle] = useState(false),
     [filter, setFilter] = useState("Todos"),
     [modal, setModal] = useState(null),
-    [toast, notify] = useState(null),
     [sync, status] = useState("Conectando…"),
     [ready, loaded] = useState("loading");
   const [expires, setExpires] = useState(0);
@@ -102,14 +103,8 @@ export function Panel({ api, dates, demo, cloud = false }) {
     window.addEventListener("pageshow", restore);
     return () => window.removeEventListener("pageshow", restore);
   }, [demo]);
-  const timer = useRef(),
-    [attempt, retry] = useState(0),
+  const [attempt, retry] = useState(0),
     [refresh, syncNow] = useState(0);
-  function flash(text, undo) {
-    clearTimeout(timer.current);
-    notify({ text, undo });
-    timer.current = setTimeout(() => notify(null), undo ? 12000 : 4500);
-  }
   function update(id, fields) {
     patients((list) =>
       list.map((c) =>
@@ -127,7 +122,7 @@ export function Panel({ api, dates, demo, cloud = false }) {
   }
   function go(c, note = false) {
     if (c.archived)
-      return flash("Reactivá la ficha desde Pacientes → Archivados.");
+      return toast("Reactivá la ficha desde Pacientes → Archivados.");
     select(c.id);
     setMode("sheet");
     search("");
@@ -148,13 +143,14 @@ export function Panel({ api, dates, demo, cloud = false }) {
       try {
         await api.review(id, keys);
       } catch {
-        flash("No se pudo guardar la revisión.");
+        toast.error("No se pudo guardar la revisión.");
         return;
       }
       update(id, (c) => ({
         seen: c.records.every((r) => keys.includes(r.key)),
       }));
     } else update(id, { seen: true });
+    toast.success("Marcado como revisado");
     if (mode === "review") {
       select(cases.find((c) => c.id !== id && !c.archived && pending(c))?.id);
       search("");
@@ -180,7 +176,6 @@ export function Panel({ api, dates, demo, cloud = false }) {
       });
     return () => {
       active = false;
-      clearTimeout(timer.current);
     };
   }, [api, attempt]);
   useEffect(() => {
@@ -232,15 +227,7 @@ export function Panel({ api, dates, demo, cloud = false }) {
       );
     },
     async archive(c) {
-      if (
-        !c.archived &&
-        !window.confirm(
-          "¿Archivar la ficha de " +
-            c.name +
-            "? Podés reactivarla desde Pacientes.",
-        )
-      )
-        return;
+      if (!c.archived) setModal({ ...modal, busy: true });
       try {
         const { archived } = await api.profile(
           c.archived ? "reactivate" : "archive",
@@ -249,12 +236,14 @@ export function Panel({ api, dates, demo, cloud = false }) {
         );
         update(c.id, { archived });
         if (archived) {
+          close();
           select(null);
           switchMode("patients");
         }
-        flash(archived ? "Ficha archivada" : "Ficha reactivada");
+        toast.success(archived ? "Ficha archivada" : "Ficha reactivada");
       } catch (error) {
-        flash(
+        if (!c.archived) setModal(modal);
+        toast.error(
           error.status === 422
             ? "Hay sesiones en curso o futuras. Resolvelas antes de archivar."
             : "No se pudo cambiar el estado de la ficha.",
@@ -293,7 +282,6 @@ export function Panel({ api, dates, demo, cloud = false }) {
     open,
     close,
     update,
-    flash,
     add: (c) => patients((list) => [...list, c]),
   };
   return (
@@ -360,11 +348,20 @@ export function Panel({ api, dates, demo, cloud = false }) {
         </aside>
         <main id="detail">
           {ready === "loading" ? (
-            "Cargando…"
+            <span className="loading" role="status">
+              Cargando…
+            </span>
           ) : ready === "error" ? (
             <section>
               No pudimos cargar las fichas.{" "}
-              <button onClick={() => retry((n) => n + 1)}>Reintentar</button>
+              <button
+                onClick={() => {
+                  loaded("loading");
+                  retry((n) => n + 1);
+                }}
+              >
+                Reintentar
+              </button>
             </section>
           ) : mode === "patients" ? (
             <Directory />
@@ -384,26 +381,19 @@ export function Panel({ api, dates, demo, cloud = false }) {
         profesional. Sin vigilancia de urgencias.
         {demo && " Demo · Respuestas guardadas en el servidor local."}
       </footer>
-      {Dialog && (
-        <Modal key={modal.type}>
+      {Dialog ? (
+        <Modal
+          key={modal.type}
+          busy={modal.busy}
+          labelledBy={modal.labelledBy}
+          describedBy={modal.describedBy}
+        >
           {reminder}
           <Dialog {...modal} />
+          <Notifications />
         </Modal>
-      )}
-      {toast && (
-        <div className="toast tools" role="status">
-          {toast.text}
-          {toast.undo && (
-            <button
-              onClick={() => {
-                notify(null);
-                toast.undo();
-              }}
-            >
-              Deshacer
-            </button>
-          )}
-        </div>
+      ) : (
+        <Notifications />
       )}
     </Context.Provider>
   );

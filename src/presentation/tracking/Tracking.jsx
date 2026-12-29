@@ -1,3 +1,5 @@
+import { validationFeedback } from "../formValidation";
+import { toast } from "../Notifications";
 import { useEffect, useState, useRef } from "react";
 import { usePanel, Title } from "../panel/context";
 import { localDate, stamp } from "../../domain/calendar.mjs";
@@ -42,7 +44,10 @@ export function Invitation() {
     started.current = true;
     api
       .invite(p.id)
-      .then(set)
+      .then((data) => {
+        set(data);
+        toast.success("Enlace generado");
+      })
       .catch(() => set(null));
   }, [api, p.id]);
   return (
@@ -53,7 +58,9 @@ export function Invitation() {
       {data === null ? (
         <p>Error de conexión. Volvé a generar el enlace.</p>
       ) : !data ? (
-        <p>Creando enlace…</p>
+        <p className="loading" role="status">
+          Creando enlace…
+        </p>
       ) : (
         <>
           <p>
@@ -68,7 +75,7 @@ export function Invitation() {
             alt="QR del formulario"
             src={data.qr}
           />
-          <p>Un envío · 30 minutos. Generar otro QR invalida el anterior.</p>
+          <p>Un solo envío · Sin vencimiento. Generar otro QR invalida el anterior.</p>
           <a target="_blank" rel="noopener" href={data.url}>
             Probar en esta computadora ↗
           </a>
@@ -320,7 +327,8 @@ export function Configuration({ id }) {
     plan = plans.find((x) => x.id === id);
   const [contact, set] = useState(),
     [error, warn] = useState(""),
-    [busy, lock] = useState(false);
+    [pendingAction, lock] = useState(null),
+    busy = pendingAction !== null;
   useEffect(() => {
     api
       .contact(id)
@@ -331,7 +339,7 @@ export function Configuration({ id }) {
     e.preventDefault();
     const f = e.currentTarget.elements,
       active = f.active.checked,
-      now = e.nativeEvent.submitter.name === "now",
+      now = e.nativeEvent.submitter?.name === "now",
       due = now ? Date.now() : Date.parse(f.due.value + ":00-03:00");
     const confirmLive = !!f.confirmLive?.checked;
     if (
@@ -342,7 +350,7 @@ export function Configuration({ id }) {
       return warn(
         "Verificá la fecha futura, la activación y la confirmación del envío.",
       );
-    lock(true);
+    lock(now ? "now" : "save");
     const email = f.address.value.trim();
     try {
       await api.plan({
@@ -362,9 +370,16 @@ export function Configuration({ id }) {
       }));
       close();
       refresh();
+      toast.success(
+        now
+          ? "Envío solicitado y seguimiento programado"
+          : active
+            ? "Seguimiento programado"
+            : "Seguimiento pausado",
+      );
     } catch {
       warn("No se pudo guardar. Revisá la dirección y la conexión.");
-      lock(false);
+      lock(null);
     }
   }
   return (
@@ -376,10 +391,12 @@ export function Configuration({ id }) {
         contact === null ? (
           "No se pudo abrir la configuración."
         ) : (
-          "Cargando…"
+          <span className="loading" role="status">
+            Cargando…
+          </span>
         )
       ) : (
-        <form id="planForm" onSubmit={submit}>
+        <form id="planForm" onSubmit={submit} {...validationFeedback(warn)}>
           <label>
             Correo de destino
             <input
@@ -448,10 +465,18 @@ export function Configuration({ id }) {
             {error}
           </p>
           <div className="row">
-            <button disabled={busy} className="primary">
+            <button
+              aria-busy={pendingAction === "save"}
+              disabled={busy}
+              className="primary"
+            >
               Guardar
             </button>
-            <button disabled={busy} name="now">
+            <button
+              aria-busy={pendingAction === "now"}
+              disabled={busy}
+              name="now"
+            >
               Enviar ahora y programar
             </button>
           </div>

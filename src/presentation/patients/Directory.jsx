@@ -1,3 +1,4 @@
+import { ActionButton } from "../ActionButton";
 import { useState } from "react";
 import { usePanel, Portrait } from "../panel/context";
 import { pending, statusFor } from "../../domain/clinical.mjs";
@@ -52,7 +53,7 @@ function Card({ c }) {
       <section className="profile">
         <h3>{c.name || c.id}</h3>
         <p>{c.id} · Archivado</p>
-        <button onClick={() => archive(c)}>Reactivar ficha</button>
+        <ActionButton onClick={() => archive(c)}>Reactivar ficha</ActionButton>
       </section>
     );
   return (

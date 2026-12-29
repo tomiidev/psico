@@ -1,3 +1,6 @@
+import { validationFeedback } from "../formValidation";
+import { toast } from "../Notifications";
+import { ActionButton } from "../ActionButton";
 import { useState, useRef } from "react";
 import { usePanel, Title } from "../panel/context";
 import { prepareNote } from "../../application/consultation.mjs";
@@ -53,6 +56,7 @@ function Entry({ n, p }) {
               },
         ),
       }));
+      toast.success("Corrección guardada");
       edit(false);
       warn("");
     } catch {
@@ -63,20 +67,19 @@ function Entry({ n, p }) {
       lock(false);
     }
   }
-  const ref = useRef(),
-    [label, set] = useState("Copiar para HCE");
+  const ref = useRef();
   async function copy() {
     try {
       await navigator.clipboard.writeText(
         p.id + " · " + (n.at ? n.date : "8 dic 2026") + "\n" + n.body,
       );
-      set("Copiado ✓");
+      toast.success("Texto copiado");
     } catch {
       const r = document.createRange();
       r.selectNodeContents(ref.current);
       getSelection().removeAllRanges();
       getSelection().addRange(r);
-      set("Texto seleccionado · Ctrl+C");
+      toast("Texto seleccionado · Ctrl+C");
     }
   }
   return (
@@ -86,9 +89,9 @@ function Entry({ n, p }) {
           {n.sessionDay && "Sesión " + shortDay(n.sessionDay) + " · Carga "}
           {n.date} · {p.name} · {p.id}
         </h3>
-        <button className="link" onClick={copy}>
-          {label}
-        </button>
+        <ActionButton className="link" onClick={copy}>
+          Copiar para HCE
+        </ActionButton>
       </div>
       <p className="entry" ref={ref}>
         {n.body}
@@ -114,7 +117,7 @@ function Entry({ n, p }) {
       {!demo &&
         n.num &&
         (editing ? (
-          <form onSubmit={correct}>
+          <form onSubmit={correct} {...validationFeedback(warn)}>
             <label>
               Texto corregido
               <textarea
@@ -134,7 +137,7 @@ function Entry({ n, p }) {
                 "Se conservarán el original y todas las versiones anteriores."}
             </p>
             <div className="row">
-              <button className="primary" disabled={busy}>
+              <button className="primary" aria-busy={busy} disabled={busy}>
                 Guardar corrección
               </button>
               <button type="button" disabled={busy} onClick={() => edit(false)}>
@@ -181,6 +184,7 @@ export function Editor() {
       }));
       close();
       navigate(2);
+      toast.success("Evolución guardada");
     } catch {
       warn("No se pudo guardar. Tu borrador sigue disponible.");
       lock(false);
@@ -251,7 +255,7 @@ export function Editor() {
             {warning ||
               "Confirmá el código y el contenido antes de copiar a la HCE."}
           </p>
-          <button className="primary" disabled={busy}>
+          <button className="primary" aria-busy={busy} disabled={busy}>
             Confirmar evolución
           </button>
         </form>

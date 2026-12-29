@@ -1,3 +1,5 @@
+@import "../notifications.css";
+@import "../loading.css";
 * {
   box-sizing: border-box;
 }
@@ -701,16 +703,6 @@ a {
   padding: 0;
   margin-bottom: 0;
 }
-.toast {
-  position: fixed;
-  bottom: 22px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: #13423d;
-  color: white;
-  padding: 12px 20px;
-  z-index: 10;
-}
 .start {
   flex-wrap: wrap;
 }
@@ -910,9 +902,6 @@ textarea:focus {
 @media (max-width: 520px) {
   .week small:last-child {
     font-size: 10px;
-  }
-  .toast {
-    width: 90%;
   }
   .planner input {
     max-width: 140px;
@@ -1635,3 +1624,10 @@ header .avatar {
   margin: 0;
   font-weight: 600;
 }
+
+form :is(input, select, textarea):is(:user-invalid, [aria-invalid="true"]) {
+  border-color: #b42318;
+  outline: 2px solid #b42318;
+  outline-offset: 1px;
+}
+form label small[role="alert"] { color: #b42318; }

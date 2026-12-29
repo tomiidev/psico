@@ -1,0 +1,30 @@
+button[aria-busy="true"],
+.upload[aria-busy="true"] {
+  cursor: progress;
+}
+button[aria-busy="true"]::before,
+.upload[aria-busy="true"]::before,
+.loading::before {
+  content: "";
+  display: inline-block;
+  width: 0.85em;
+  height: 0.85em;
+  margin-inline-end: 0.5em;
+  vertical-align: -0.1em;
+  border: 0.14em solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: pulso-spin 0.75s linear infinite;
+}
+@keyframes pulso-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  button[aria-busy="true"]::before,
+  .upload[aria-busy="true"]::before,
+  .loading::before {
+    animation: none;
+  }
+}

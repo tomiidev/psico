@@ -1,3 +1,5 @@
+import { validationFeedback } from "../formValidation";
+import { toast } from "../Notifications";
 import { useState } from "react";
 import { usePanel, Title } from "../panel/context";
 import {
@@ -161,7 +163,6 @@ export function Booking({ row, cancel, fromDay }) {
     api,
     acceptCalendar,
     close,
-    flash,
   } = usePanel();
   const c = row ? clientFor(row) : p,
     series = row ? futureRows(row) : [];
@@ -195,9 +196,10 @@ export function Booking({ row, cancel, fromDay }) {
         revision: result.version,
       });
       acceptCalendar(restored);
-      flash(restored.error ? bookingError(restored) : "Reserva restaurada");
+      if (restored.error) toast.error(bookingError(restored));
+      else toast.success("Reserva restaurada");
     } catch {
-      flash("No se pudo restaurar. Revisá la agenda.");
+      toast.error("No se pudo restaurar. Revisá la agenda.");
     }
   }
   async function submit(e) {
@@ -221,14 +223,24 @@ export function Booking({ row, cancel, fromDay }) {
       close();
       if (mode === "calendar" && !cancel) setDay(midnight(fields.date));
       if (result.undo)
-        flash(
-          result.affected === 1
-            ? "Sesión cancelada"
-            : result.affected + " sesiones canceladas",
-          () => restore(result, id),
-        );
+        toast.success((item) => (
+          <>
+            {result.affected === 1
+              ? "Sesión cancelada"
+              : result.affected + " sesiones canceladas"}
+            <button
+              type="button"
+              onClick={() => {
+                toast.remove(item.id);
+                restore(result, id);
+              }}
+            >
+              Deshacer
+            </button>
+          </>
+        ));
       else
-        flash(
+        toast.success(
           result.affected === 1
             ? "Sesión guardada"
             : result.affected + " sesiones guardadas",
@@ -244,7 +256,7 @@ export function Booking({ row, cancel, fromDay }) {
       <Title>
         {cancel ? "Cancelar" : row ? "Reagendar" : "Agendar"} sesión
       </Title>
-      <form id="booking" onSubmit={submit}>
+      <form id="booking" onSubmit={submit} {...validationFeedback(warn)}>
         {fromDay ? (
           <label>
             Paciente
@@ -347,16 +359,17 @@ export function Booking({ row, cancel, fromDay }) {
                 <option value="28">Cada 4 semanas</option>
               </select>
             </label>
-            <label id="repeatCount" hidden={!+fields.repeat}>
+            <label id="repeatCount">
               Total de sesiones
               <input
                 id="count"
                 type="number"
-                min="2"
+                min={data.period ? 2 : 1}
                 max="52"
-                disabled={!+fields.repeat}
+                disabled={!data.period}
                 required
                 {...bind("count")}
+                value={data.period ? fields.count : 1}
               />
             </label>
           </div>
@@ -373,6 +386,7 @@ export function Booking({ row, cancel, fromDay }) {
           {error}
         </p>
         <button
+          aria-busy={busy}
           disabled={busy}
           className={cancel ? "destructive" : "primary"}
           type="submit"

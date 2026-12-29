@@ -1,3 +1,4 @@
+import { Notifications, toast } from "../Notifications";
 import { useState, useEffect, useRef } from "react";
 import { questions, options } from "../../domain/questions.mjs";
 
@@ -16,6 +17,7 @@ export function Questionnaire({ request, token }) {
         token,
         answers: submit ? answers : undefined,
       });
+      if (submit && !result.used) toast.success("Respuestas recibidas");
       set(result.used ? "used" : submit ? "done" : 0);
     } catch (e) {
       if (e.status === 410) set("expired");
@@ -43,6 +45,7 @@ export function Questionnaire({ request, token }) {
   );
   return (
     <>
+      <Notifications />
       <header>
         <b>
           <svg width="32" height="32" viewBox="0 0 34 34">
@@ -60,11 +63,15 @@ export function Questionnaire({ request, token }) {
         <small>Demo · Usá datos ficticios</small>
       </header>
       <main id="screen" ref={screen} tabIndex={-1} aria-live="polite">
-        {step === "loading" && "Abriendo tu registro…"}
+        {step === "loading" && (
+          <span className="loading">Abriendo tu registro…</span>
+        )}
         {step === "error" && (
           <>
             <h1>No pudimos conectar</h1>
-            <button onClick={() => send()}>Volver a intentar</button>
+            <button disabled={busy} aria-busy={busy} onClick={() => send()}>
+              Volver a intentar
+            </button>
           </>
         )}
         {typeof step === "number" ? (
@@ -121,6 +128,7 @@ export function Questionnaire({ request, token }) {
             <p>Tocá una respuesta para cambiarla antes de enviar.</p>
             <button
               className="submit"
+              aria-busy={busy}
               disabled={busy}
               onClick={() => send(true)}
             >

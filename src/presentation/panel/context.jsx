@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useRef } from "react";
 import { initials } from "../../domain/patient.mjs";
 export const Context = createContext(null);
 export const usePanel = () => useContext(Context);
-export function Modal({ children }) {
+export function Modal({ children, busy, labelledBy, describedBy }) {
   const ref = useRef(null),
     { close } = usePanel();
   useEffect(() => {
@@ -12,7 +12,15 @@ export function Modal({ children }) {
     return () => dialog.close();
   }, []);
   return (
-    <dialog ref={ref} onCancel={close}>
+    <dialog
+      ref={ref}
+      aria-labelledby={labelledBy}
+      aria-describedby={describedBy}
+      onCancel={(event) => {
+        if (busy) event.preventDefault();
+        else close();
+      }}
+    >
       <article id="editor">{children}</article>
     </dialog>
   );

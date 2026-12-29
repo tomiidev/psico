@@ -1,3 +1,4 @@
+import { ActionButton } from "../ActionButton";
 import { Fragment, useRef, useEffect } from "react";
 import { points, change, pending, fmt } from "../../domain/clinical.mjs";
 import { stamp } from "../../domain/calendar.mjs";
@@ -15,7 +16,7 @@ export function Summary() {
             <br />
             {change(p)}
           </div>
-          <button onClick={review}>Marcar revisado</button>
+          <ActionButton onClick={review}>Marcar revisado</ActionButton>
         </div>
       )}
       <Widget />
