@@ -11,7 +11,7 @@ const derive = (password, salt) =>
     p: 1,
     maxmem: 192 * 1024 * 1024,
   });
-const lifetime = 30 * 60 * 1000;
+const lifetime = 24 * 60 * 60 * 1000;
 
 const defaultUsername = "profesional";
 
@@ -150,7 +150,15 @@ function loginPage(status, demo = false) {
   ${message ? '<p role="alert">' + message + "</p>" : ""}
   <button>Iniciar sesión</button></form>`
   }</section>
-  <footer>${demo ? "Modo demo · Sin credenciales" : "La sesión dura 30 minutos. Guardá tus cambios antes de salir."}</footer></main></html>`;
+  <footer>${demo ? "Modo demo · Sin credenciales" : "La sesión dura 24 horas. Guardá tus cambios antes de salir."}</footer></main></html>`;
   return { headers, body };
 }
-module.exports = { accountPath, enroll, access, showLogin, loginPage, verify };
+module.exports = {
+  lifetime,
+  accountPath,
+  enroll,
+  access,
+  showLogin,
+  loginPage,
+  verify,
+};

@@ -1,4 +1,4 @@
-const { validPlan } = require("../../domain/followup.cjs");
+const { validPlan, inviteExpiry } = require("../../domain/followup.cjs");
 const { DatabaseSync } = require("node:sqlite");
 const { randomBytes } = require("node:crypto");
 
@@ -45,7 +45,7 @@ function createStore(
       id,
       kind,
       now,
-      now + (kind === "QR" ? 1800000 : 3 * day),
+      inviteExpiry(kind, now),
       kind === "QR" ? "Pendiente" : "Enviando",
       remind ? now + day : null,
     );

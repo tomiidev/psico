@@ -42,7 +42,7 @@ function redirect(location, token = "") {
     "pulso_session=" +
       token +
       "; Path=/; HttpOnly; SameSite=Strict; Max-Age=" +
-      (token ? 1800 : 0) +
+      (token ? access.lifetime / 1000 : 0) +
       (origin()?.startsWith("https:") ? "; Secure" : ""),
   );
   return response;

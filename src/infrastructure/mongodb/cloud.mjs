@@ -97,7 +97,7 @@ export async function signIn(db, form) {
       $set: {
         account: hashToken(process.env.PULSO_ACCOUNT),
         digest: hashToken(token),
-        expires: Date.now() + 1800000,
+        expires: Date.now() + access.lifetime,
       },
     },
     { upsert: true },

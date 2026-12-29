@@ -20,7 +20,7 @@ El panel avisa cinco minutos antes del vencimiento. En producción, las notas nu
 
 1. Con el servidor detenido, ejecutar una sola vez `npm run auth:init` en una terminal privada interactiva. Guardar la contraseña generada en un gestor. El usuario predeterminado es `profesional`. Para elegir otro, usar `npm run auth:init -- tomas`. Las cuentas existentes usan `profesional` y conservan su contraseña. Cerrar la terminal. No compartir ni registrar la salida.
 2. Configurar el certificado según la sección siguiente. Ejecutar `npm run build` y `npm start`. Abrir https://127.0.0.1:3000 e ingresar usuario y contraseña. Tras cinco intentos fallidos en un minuto, esperar antes de reintentar.
-3. Solo hay una cuenta y una sesión activa. Una nueva sesión reemplaza a la anterior. Vence a los 30 minutos aunque se esté trabajando. Reiniciar el proceso también invalida la sesión.
+3. Solo hay una cuenta y una sesión activa. Una nueva sesión reemplaza a la anterior. Vence a las 24 horas aunque se esté trabajando. Reiniciar el proceso también invalida la sesión.
 4. Para recuperar el acceso, detener Pulso y ejecutar `npm run auth:reset` desde la cuenta administradora local. Genera una contraseña nueva. Para elegir el usuario, usar `npm run auth:reset -- tomas`. Guardar las credenciales y reiniciar. No hay recuperación por correo.
 
 ## HTTPS y claves
@@ -111,7 +111,7 @@ Observar a cinco profesionales sin guiarlos. Medir desde abrir la ficha hasta ex
 
 Iniciar el panel en el puerto 3000. En la ficha, elegir Generar QR y escanear desde la misma Wi-Fi privada. Si el celular no conecta, verificar la red y probar el enlace en la computadora. PULSO_IP permite elegir otra interfaz IPv4 privada si no se detecta la correcta. Cerrar el proceso de Node al terminar.
 
-El servidor conserva las respuestas en SQLite. La ficha consulta cada 1,5 segundos y muestra cada respuesta con su fecha en la trayectoria. Generar un QR reemplaza el anterior para ese código. El acceso caduca a los 30 minutos. Cualquier persona con el enlace puede contestar una vez. Sin autenticación profesional ni HTTPS. No enviar datos personales ni usar para atención.
+El servidor conserva las respuestas en SQLite. La ficha consulta cada 1,5 segundos y muestra cada respuesta con su fecha en la trayectoria. Generar un QR reemplaza el anterior para ese código. Los nuevos QR no vencen por tiempo. Cualquier persona con el enlace puede contestar una vez. Sin autenticación profesional ni HTTPS. No enviar datos personales ni usar para atención.
 
 Texto de demostración adaptado a partir de https://uwhatc.uw.edu/wp-content/uploads/2022/07/PHQ9_Spanish-for-the-USA.pdf (Spitzer, Williams, Kroenke y colaboradores). Validar versión, lenguaje y administración móvil antes de cualquier uso clínico. Se destacan respuestas distintas de cero en el ítem 9 de cualquiera de los envíos del caso. Sin guardia, notificaciones externas ni registro permanente de revisión. Consultar https://www.va.gov/painmanagement/docs/cbt-cp_therapist_manual.pdf (p. 46).
 

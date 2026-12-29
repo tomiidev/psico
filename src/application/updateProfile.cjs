@@ -1,3 +1,4 @@
+const { identityErrors } = require("../domain/identity.cjs");
 const isPDF = (bytes) => [37, 80, 68, 70, 45].every((v, i) => bytes[i] === v);
 const valid = (s, n) => typeof s === "string" && s.length <= n;
 module.exports = function updateProfile(
@@ -10,9 +11,9 @@ module.exports = function updateProfile(
     const {
       action,
       name,
-      phone,
-      birth,
-      email,
+      phone = action === "create" ? "" : undefined,
+      birth = action === "create" ? "" : undefined,
+      email = action === "create" ? "" : undefined,
       reason,
       background,
       goals,
@@ -31,13 +32,8 @@ module.exports = function updateProfile(
       case "create":
       case "personal":
         if (
-          !valid(name, 90) ||
-          !name.trim() ||
-          !valid(phone, 40) ||
-          !valid(birth, 10) ||
-          (birth && !/^\d{4}-\d{2}-\d{2}$/.test(birth)) ||
-          !valid(email, 254) ||
-          (email && !/^[-a-z0-9._+]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email))
+          [email, phone, birth].includes(undefined) ||
+          Object.keys(identityErrors({ name, phone, birth, email }, at)).length
         )
           return;
         return repository.saveIdentity({

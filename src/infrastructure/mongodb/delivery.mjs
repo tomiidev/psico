@@ -23,14 +23,13 @@ const token = (row) =>
 const link = (row) => origin() + "/encuesta#" + token(row);
 const active = { state: { $in: ["Pendiente", "Enviando", "Verificar envío"] } };
 async function issue(db, id, kind, opts, remind = false) {
-  const created = Date.now(),
-    email = kind !== "QR";
+  const created = Date.now();
   const row = {
     id,
     kind,
     nonce: randomUUID(),
     created,
-    expires: created + (email ? 3 * day : 1800000),
+    expires: rules.inviteExpiry(kind, created),
     state: kind === "Email" ? "Enviando" : "Pendiente",
   };
   if (remind) row.remindAt = created + day;

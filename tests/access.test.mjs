@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { Readable } from "node:stream";
 import accessModule from "../src/infrastructure/http/access.cjs";
 
-test("acceso profesional exige usuario y contraseña, limita intentos y vence a los 30 minutos", async () => {
+test("acceso profesional exige usuario y contraseña, limita intentos y vence a las 24 horas", async () => {
   const { password, account } = await accessModule.enroll();
   const username = account.username;
   let time = 1800000000000;
@@ -17,6 +17,8 @@ test("acceso profesional exige usuario y contraseña, limita intentos y vence a 
     let result;
     await auth.submit(req, {
       writeHead(status, headers) {
+        if (status === 303)
+          assert.match(headers["Set-Cookie"], /Max-Age=86400(?:;|$)/);
         result = { status, cookie: headers["Set-Cookie"]?.split(";")[0] };
         return { end() {} };
       },
@@ -32,7 +34,9 @@ test("acceso profesional exige usuario y contraseña, limita intentos y vence a 
   for (let i = 0; i < 5; i++)
     assert.equal((await login("incorrecta", username)).status, 401);
   assert.equal((await login(password, username)).status, 429);
-  time += 1800000;
+  time += 86_399_999;
+  assert.ok(auth.valid(req));
+  time += 1;
   assert.ok(!auth.valid(req));
   assert.equal((await login(password, username)).status, 303);
   assert.ok(!auth.valid(req));

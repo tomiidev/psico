@@ -17,6 +17,10 @@ exports.validPlan = (
     return false;
   return true;
 };
+// El esquema exige un número. Este valor supera cualquier fecha válida de JS.
+exports.inviteExpiry = (kind, created) =>
+  kind === "QR" ? Number.MAX_SAFE_INTEGER : created + 3 * 86400000;
+
 exports.validAnswers = (answers) =>
   Array.isArray(answers) &&
   answers.length === 9 &&

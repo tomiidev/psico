@@ -46,6 +46,14 @@ const open = () => create("http://localhost", dir, {});
   store.plan({ ...plan, active: false });
   await store.tick(now + 29 * day);
   assert.equal(store.snapshot().history.length, 2);
+  const old = store.issue(plan.id, "QR", now);
+  const qr = store.issue(plan.id, "QR", now + 365 * day);
+  const later = now + 730 * day;
+  const answers = Array(9).fill(1);
+  assert.equal(store.lookup(old).state, "Reemplazado");
+  assert(!store.submit(old, answers, later));
+  assert(store.submit(qr, answers, later));
+  assert(!store.submit(qr, answers, later));
   store.close();
   for (const file of ["directorio.sqlite", "seguimientos.sqlite"])
     fs.unlinkSync(dir + "/" + file);

@@ -16,12 +16,23 @@ if (!process.env.PULSO_NEXT_TEST) throw Error("Usar npm run test:panel");
     await page.goto(process.env.PULSO_NEXT_TEST || "http://127.0.0.1:4884");
     await click("Lucía Pereira");
     await click("＋ Agendar sesión");
+    const count = page.locator("#count");
+    assert(await count.isVisible());
+    assert(await count.isDisabled());
+    assert.equal(await count.inputValue(), "1");
+    await page.selectOption("#repeat", "7");
+    assert.equal(await count.inputValue(), "4");
+    await count.fill("3");
+    await page.selectOption("#repeat", "0");
+    assert.equal(await count.inputValue(), "1");
+    assert(await count.isDisabled());
     const date = new Date(Date.now() + 14 * 86400000)
       .toISOString()
       .slice(0, 10);
     await page.fill("#sessionDate", date);
     await page.fill("#sessionTime", "12:00");
     await page.selectOption("#repeat", "7");
+    assert.equal(await count.inputValue(), "3");
     await click("Confirmar reserva");
     await page.locator("dialog").waitFor({ state: "hidden" });
     await click("Agenda");
