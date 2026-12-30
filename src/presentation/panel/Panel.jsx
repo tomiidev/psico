@@ -269,6 +269,7 @@ export function Panel({ api, dates, demo, cloud = false }) {
         />
         <Header
           demo={demo}
+          cloud={cloud}
           programsAvailable={cloud}
           followup={followup}
           cases={cases}

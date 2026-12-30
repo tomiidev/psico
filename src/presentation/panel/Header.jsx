@@ -25,7 +25,7 @@ function Icon({ path }) {
     </svg>
   );
 }
-export function Header({ demo, programsAvailable = false, followup, cases, mode, switchMode }) {
+export function Header({ demo, cloud = false, programsAvailable = false, followup, cases, mode, switchMode }) {
   const drawer = useRef(null);
   const [mobile, setMobile] = useState(false);
   useEffect(() => {
@@ -105,7 +105,7 @@ export function Header({ demo, programsAvailable = false, followup, cases, mode,
       {brand}
       {!mobile && menu}
       <div className="headerActions">
-        <span className="headerStatus"><i aria-hidden="true" />{demo ? "Demo · datos ficticios" : "Entorno de prueba"}</span>
+        <span className="headerStatus"><i aria-hidden="true" />{cloud ? "Entorno real" : demo ? "Demo · datos ficticios" : "Entorno de prueba"}</span>
         <button type="button" className={"profileButton" + (active === "professional" ? " selected" : "")} aria-current={active === "professional" ? "page" : undefined} onClick={() => switchMode("professional")}>
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5" /><path d="M4.5 20a7.5 7.5 0 0 1 15 0" /></svg>
           <span>Mi perfil</span>
