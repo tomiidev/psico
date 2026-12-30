@@ -17,16 +17,25 @@ export function usePanelPolling({
 }) {
   useEffect(() => {
     if (ready !== "ready") return;
+    const wantsResults = followup && mode === "review";
+    const wantsCalendar = mode === "calendar";
+    const wantsTracking =
+      followup &&
+      (mode === "tracking" ||
+        mode === "programs" ||
+        (mode === "sheet" && (tab === 3 || (demo && tab === 8))));
+    if (!wantsResults && !wantsCalendar && !wantsTracking) return;
+    const repeats = wantsResults || wantsCalendar;
     let active = true,
       timeout;
     async function poll() {
       try {
-        if (followup) {
+        if (wantsResults) {
           const results = await api.results();
           if (!active) return;
           patients((list) => mergeResults(list, results));
         }
-        if (!demo || mode === "calendar" || mode === "patients" || tab === 0) {
+        if (wantsCalendar) {
           const next = await api.agenda();
           if (active)
             setCalendar((prev) => (next.version >= prev.version ? next : prev));
@@ -35,13 +44,7 @@ export function usePanelPolling({
       } catch {
         if (active) status("Sin conexión · Reintentando…");
       }
-      if (
-        active &&
-        followup &&
-        (mode === "tracking" ||
-          mode === "programs" ||
-          (mode === "sheet" && tab >= 3))
-      ) {
+      if (active && wantsTracking) {
         try {
           const data = await api.tracking();
           if (active) {
@@ -52,9 +55,9 @@ export function usePanelPolling({
           if (active) offline(true);
         }
       }
-      if (active) timeout = setTimeout(poll, cloud ? 15000 : 1500);
+      if (active && repeats) timeout = setTimeout(poll, cloud ? 15000 : 1500);
     }
-    poll();
+    timeout = setTimeout(poll, repeats ? (cloud ? 15000 : 1500) : 0);
     return () => {
       active = false;
       clearTimeout(timeout);

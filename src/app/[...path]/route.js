@@ -32,6 +32,7 @@ import {
 } from "../../infrastructure/mongodb/delivery.mjs";
 import { cron } from "../../infrastructure/mongodb/cron.mjs";
 import { snapshotPrograms, saveProgram, assignProgram, checkProgram, submitProgram } from "../../infrastructure/mongodb/programs.mjs";
+import { getProfessional, saveProfessional, changePassword, requestPasswordReset, resetPassword } from "../../infrastructure/mongodb/professional.mjs";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -95,6 +96,13 @@ async function dispatch(req, path) {
     return result.token ? redirect("/", result.token) : login(result.status);
   }
   if (post && type !== "application/json") return fail(415);
+  const data = post && !["check", "submit"].includes(path) ? await req.json() : null;
+  if (post && !["check", "submit"].includes(path) && (!data || typeof data !== "object" || Array.isArray(data))) return fail(400);
+  if (post && ["reset-request", "reset-password"].includes(path)) {
+    if (!(await limit(root, "reset-ip:" + req.headers.get("x-real-ip"), 10))) return fail(429);
+    if (path === "reset-request") return json(await requestPasswordReset(root, data));
+    return fail(await resetPassword(root, data));
+  }
   if (post && ["check", "submit"].includes(path)) {
     if (!(await limit(root, "survey:" + req.headers.get("x-real-ip"), 90)))
       return fail(429);
@@ -127,19 +135,29 @@ async function dispatch(req, path) {
   if (!session || (expected && expected !== session.professionalId))
     return fail(401);
   const db = workspace(root, session);
+  if (!post && path === "professional") return json(await getProfessional(root, session));
+  if (post && path === "professional") {
+    if (data.action === "save") {
+      const profile = await saveProfessional(root, session, data);
+      return profile ? json(profile) : fail(422);
+    }
+    if (data.action === "password") {
+      const result = await changePassword(root, session, data);
+      return result.status === 200 ? json({ ok: true }) : fail(result.status);
+    }
+    return fail(422);
+  }
   if (!post && path === "team") {
     const members = await listTeam(root, session);
     return members ? json(members) : fail(403);
   }
 
-  const data = post ? await req.json() : null;
-  if (post && (!data || typeof data !== "object" || Array.isArray(data)))
-    return fail(400);
   const id = data?.id;
   if (
     post &&
     !(path === "profiles" && id === undefined) &&
     !(path === "profile" && data.action === "create") &&
+    path !== "professional" &&
     path !== "programs" &&
     (typeof id !== "string" || !/^PAC-[A-Z0-9]+$/.test(id))
   )

@@ -9,6 +9,17 @@ export function consultation(
 ) {
   const pending = new Map();
   const drafts = new Map();
+  const reads = new Map();
+  function read(path, data) {
+    const key = JSON.stringify([path, data ?? null]);
+    const current = reads.get(key);
+    if (current) return current;
+    const task = request(path, data).finally(() => {
+      if (reads.get(key) === task) reads.delete(key);
+    });
+    reads.set(key, task);
+    return task;
+  }
   function flush(slot) {
     const task = drafts.get(slot);
     if (!task) return;
@@ -77,9 +88,9 @@ export function consultation(
   }
   async function load() {
     const [profiles, calendar, results] = await Promise.all([
-      request("profiles"),
-      request("calendar"),
-      demo || cloud ? request("results") : {},
+      read("profiles"),
+      read("calendar"),
+      demo || cloud ? read("results") : {},
     ]);
     const cases = fixtures.map((c) => ({
       ...c,
@@ -101,8 +112,8 @@ export function consultation(
     load,
     async detail(id) {
       const [fields, results] = await Promise.all([
-        request("profiles", { id }),
-        demo || cloud ? request("results", { id }) : {},
+        read("profiles", { id }),
+        demo || cloud ? read("results", { id }) : {},
       ]);
       const { seen, ...profile } = fields;
       return {
@@ -119,13 +130,13 @@ export function consultation(
       };
     },
     duplicates: (duplicates, id) => request("profiles", { duplicates, id }),
-    history: async (id) => (await request("results", { id }))[id] ?? [],
-    patientPage: (params) => request("profiles", params),
+    history: async (id) => (await read("results", { id }))[id] ?? [],
+    patientPage: (params) => read("profiles", params),
     draft,
 
     review: (id, keys) => request("review", { id, keys }),
-    results: () => request("results"),
-    agenda: (body) => request("calendar", body),
+    results: () => read("results"),
+    agenda: (body) => read("calendar", body),
     tracking: () => request("tracking"),
     saveProgram: (program) => request("programs", { action: "save", program }),
     assignProgram: (id, programId, email, contactConsent) =>

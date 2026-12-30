@@ -1,4 +1,4 @@
-const { randomBytes, scrypt, timingSafeEqual } = require("node:crypto");
+const { randomBytes, scrypt, timingSafeEqual, createHash } = require("node:crypto");
 const { promisify } = require("node:util");
 const accountPath = require("node:path").resolve(
   __dirname,
@@ -36,10 +36,27 @@ async function enroll(username = defaultUsername) {
   return { password, account: { salt, hash, username } };
 }
 
-function access(account, now = Date.now, secure = false) {
+async function credential(username, password) {
+  if (typeof password !== "string" || password.length < 12 || password.length > 512)
+    throw Error("La contraseña debe tener entre 12 y 512 caracteres.");
+  const salt = randomBytes(16).toString("hex");
+  const hash = (await derive(password, salt)).toString("hex");
+  return { username, salt, hash };
+}
+
+async function matches(account, password) {
+  if (!account?.salt || !account?.hash || typeof password !== "string" || password.length > 512)
+    return false;
+  const key = await derive(password, account.salt);
+  return timingSafeEqual(key, Buffer.from(account.hash, "hex"));
+}
+
+function access(account, now = Date.now, secure = false, persist = async () => {}) {
+  let activeAccount = account;
   let session,
     attempts = [],
-    busy = false;
+    busy = false,
+    resetRequests = [];
   const valid = (req) =>
     !!session &&
     now() < session.expires &&
@@ -57,7 +74,7 @@ function access(account, now = Date.now, secure = false) {
     attempts.push(time);
     busy = true;
     try {
-      if (!(await verify(account, form))) return 401;
+      if (!(await verify(activeAccount, form))) return 401;
       attempts = [];
       session = {
         id: randomBytes(32).toString("base64url"),
@@ -92,7 +109,57 @@ function access(account, now = Date.now, secure = false) {
     if (typeof result === "string") return redirect("/", result);
     return showLogin(res, result);
   }
-  return { valid, submit, expires: () => session?.expires };
+  async function saveProfile(data) {
+    const name = typeof data.name === "string" ? data.name.trim() : "";
+    const email = typeof data.email === "string" ? data.email.trim().toLowerCase() : "";
+    if (!name || name.length > 90 || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return false;
+    const next = { ...activeAccount, name, email };
+    await persist(next);
+    activeAccount = next;
+    return professional();
+  }
+  function professional() {
+    return { username: activeAccount.username ?? defaultUsername, name: activeAccount.name ?? "", email: activeAccount.email ?? "" };
+  }
+  async function changePassword(data) {
+    if (!(await matches(activeAccount, data.currentPassword))) return 401;
+    let next;
+    try { next = await credential(activeAccount.username ?? defaultUsername, data.newPassword); } catch { return 422; }
+    next = { ...activeAccount, ...next };
+    await persist(next);
+    activeAccount = next;
+    session = undefined;
+    return 200;
+  }
+  async function requestReset(data) {
+    const time = now();
+    resetRequests = resetRequests.filter((entry) => time - entry < 60000);
+    if (resetRequests.length >= 3) return;
+    resetRequests.push(time);
+    const username = typeof data.username === "string" ? data.username.trim().toLowerCase() : "";
+    const email = typeof data.email === "string" ? data.email.trim().toLowerCase() : "";
+    if (username !== (activeAccount.username ?? defaultUsername) || email !== activeAccount.email || !email) return;
+    if (process.env.PULSO_SEND !== "yes" || !process.env.RESEND_API_KEY || !process.env.SMTP_FROM || !/^https:\/\//i.test(process.env.PULSO_URL ?? "")) return;
+    const token = randomBytes(32).toString("base64url");
+    const next = { ...activeAccount, resetDigest: createHash("sha256").update(token).digest("hex"), resetExpires: time + 30 * 60 * 1000 };
+    await persist(next);
+    activeAccount = next;
+    const { sendPasswordReset } = await import("../mail/resend.mjs");
+    await sendPasswordReset({ recipient: email, url: process.env.PULSO_URL.replace(/\/$/, "") + "/reset-password?token=" + token, key: next.resetDigest });
+  }
+  async function resetPassword(data) {
+    if (typeof data.token !== "string" || !/^[\w-]{43}$/.test(data.token) || !activeAccount.resetDigest || activeAccount.resetExpires <= now() || createHash("sha256").update(data.token).digest("hex") !== activeAccount.resetDigest) return 400;
+    let next;
+    try { next = await credential(activeAccount.username ?? defaultUsername, data.newPassword); } catch { return 422; }
+    next = { ...activeAccount, ...next };
+    delete next.resetDigest;
+    delete next.resetExpires;
+    await persist(next);
+    activeAccount = next;
+    session = undefined;
+    return 200;
+  }
+  return { valid, submit, expires: () => session?.expires, professional, saveProfile, changePassword, requestReset, resetPassword };
 }
 
 function showLogin(res, status = 200, demo = false) {
@@ -151,6 +218,7 @@ function loginPage(status, demo = false) {
       : `<form action="/login" method="post">
   <label for="username">Usuario</label><input id="username" name="username" required maxlength="80" autocomplete="username" autocapitalize="none" spellcheck="false">
   <label for="password">Contraseña</label><input id="password" name="password" type="password" required autocomplete="current-password">
+  <p><a href="/forgot-password">¿Olvidaste tu contraseña?</a></p>
   ${message ? '<p role="alert">' + message + "</p>" : ""}
   <button>Iniciar sesión</button></form>`
   }</section>
@@ -161,6 +229,8 @@ module.exports = {
   lifetime,
   accountPath,
   enroll,
+  credential,
+  matches,
   access,
   showLogin,
   loginPage,

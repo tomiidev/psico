@@ -13,6 +13,7 @@ import { MongoClient } from "mongodb";
 import {
   installWebModel,
   migrateWeb,
+  webModel,
 } from "../../src/infrastructure/mongodb/web-model.mjs";
 import {
   plan,
@@ -67,7 +68,10 @@ test("Next + Mongo: acceso, ficha, agenda, encuesta móvil, revisión y cierre",
       await db.createCollection("web_charts");
       await installWebModel(db);
       await installWebModel(db);
-      assert.equal((await db.listCollections().toArray()).length, 13);
+      assert.equal(
+        (await db.listCollections().toArray()).length,
+        Object.keys(webModel).length,
+      );
       await assert.rejects(
         db.collection("web_charts").insertOne({ _id: "invalid" }),
         { code: 121 },

@@ -61,6 +61,14 @@ header small {
   margin-left: auto;
   color: #d9e3e9;
 }
+.profileButton { white-space: nowrap; }
+.professionalProfile, .recovery form { width: min(100% - 32px, 620px); margin: 32px auto; padding: 24px; background: white; border: 1px solid var(--line); border-radius: 0; }
+.professionalProfile form, .recovery form { display: grid; gap: 14px; }
+.professionalProfile label, .recovery label { display: grid; gap: 6px; font-weight: 600; }
+.professionalProfile input, .recovery input { width: 100%; }
+.professionalProfile h2 { margin-top: 32px; }
+.recovery { min-height: 100vh; display: grid; align-content: center; }
+.recovery h1 { margin-top: 0; }
 .avatar,
 .tile {
   display: grid;
@@ -2183,6 +2191,223 @@ html:has(.panelDrawer[open]) {
     from {
       transform: translateX(-100%);
     }
+  }
+}
+
+/* Encabezado principal */
+.panelHeader {
+  position: relative;
+  z-index: 5;
+  min-height: 72px;
+  padding: 0 28px;
+  gap: 24px;
+  background: #fff;
+  color: #193342;
+  border: 0;
+  border-bottom: 1px solid #e2e9ec;
+  box-shadow: 0 2px 12px #19334208;
+}
+.panelHeader .headerBrand {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: #193342;
+  font-size: 22px;
+  font-weight: 750;
+  letter-spacing: -0.55px;
+}
+.panelHeader .headerBrand svg {
+  display: block;
+  filter: drop-shadow(0 2px 3px #08776e22);
+}
+.panelHeader > #menu {
+  flex: 1 1 auto;
+  min-width: 0;
+  align-self: stretch;
+  justify-content: center;
+  flex-wrap: nowrap;
+  gap: 5px;
+  background: transparent;
+}
+.panelHeader > #menu button {
+  align-self: stretch;
+  position: relative;
+  gap: 8px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 8px;
+  color: #586b75;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background 140ms ease, color 140ms ease;
+}
+.panelHeader > #menu button:hover {
+  color: #096961;
+  background: #f2f8f7;
+}
+.panelHeader > #menu .chosen {
+  color: #096961;
+  background: #eaf5f2;
+}
+.navBadge {
+  min-width: 21px;
+  height: 21px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #f5e8d8;
+  color: #865a29;
+  font-size: 11px;
+  line-height: 1;
+}
+.panelHeader .headerActions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 10px;
+}
+.headerStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border: 1px solid #e6ecee;
+  color: #657780;
+  background: #f8fafb;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.headerStatus i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #2d9b78;
+  box-shadow: 0 0 0 3px #2d9b781b;
+}
+.panelHeader .profileButton {
+  min-height: 40px;
+  gap: 8px;
+  padding: 0 13px;
+  border: 1px solid #c9e2dc;
+  border-radius: 9px;
+  color: #096961;
+  background: #edf7f4;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+.panelHeader .profileButton:hover,
+.panelHeader .profileButton.selected {
+  border-color: #9fcfc3;
+  background: #dff1ec;
+}
+.panelHeader .headerActions form {
+  margin: 0;
+}
+.panelHeader .headerActions form button {
+  min-height: 40px;
+  gap: 7px;
+  padding: 0 10px;
+  border: 0;
+  color: #63747d;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.panelHeader .headerActions form button:hover {
+  color: #193342;
+  background: #f3f6f7;
+}
+.panelHeader .menuToggle {
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  border: 1px solid #e2e9ec;
+  border-radius: 9px;
+  color: #344e59;
+  background: white;
+}
+.panelHeader .menuToggle:hover {
+  background: #f3f7f7;
+}
+.panelDrawer {
+  background: #fff;
+  border-radius: 0;
+}
+.panelDrawer .drawerTitle {
+  min-height: 68px;
+  background: white;
+  border-bottom: 1px solid #e8edef;
+}
+.panelDrawer .drawerTitle .headerBrand {
+  color: #193342;
+}
+.panelDrawer .drawerTitle .menuToggle {
+  width: 38px;
+  height: 38px;
+}
+.panelDrawer #menu button,
+.panelDrawer form button {
+  border-radius: 8px;
+}
+@media (max-width: 1200px) {
+  .panelHeader {
+    gap: 14px;
+    padding-inline: 18px;
+  }
+  .panelHeader > #menu button {
+    padding-inline: 9px;
+    font-size: 13px;
+  }
+  .headerStatus {
+    display: none;
+  }
+}
+@media (max-width: 1000px) {
+  .panelHeader {
+    min-height: 64px;
+    gap: 12px;
+    padding: 8px 16px 8px 12px;
+  }
+  .panelHeader .headerBrand {
+    font-size: 20px;
+  }
+  .panelHeader .headerBrand svg {
+    width: 34px;
+    height: 34px;
+  }
+  .panelHeader .headerActions {
+    margin-left: auto;
+  }
+  .panelHeader .headerActions form {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
+  .panelHeader {
+    padding-right: 12px;
+  }
+  .panelHeader .profileButton {
+    width: 42px;
+    min-width: 42px;
+    padding: 0;
+  }
+  .panelHeader .profileButton span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
   }
 }
 

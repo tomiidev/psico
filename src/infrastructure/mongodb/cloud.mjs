@@ -100,8 +100,10 @@ export function initialAccount() {
 }
 async function identity(db, username) {
   const account = initialAccount();
-  if (username === (account.username ?? "profesional"))
-    return { ...primary, account };
+  if (username === (account.username ?? "profesional")) {
+    const auth = await db.collection("web_auth").findOne({ _id: primary.professionalId }, { projection: { credential: 1 } });
+    return { ...primary, account: auth?.credential ?? account };
+  }
   const member = await db.collection("web_members").findOne({
     _id: username,
     active: true,

@@ -87,16 +87,16 @@ async function start() {
     const vault = require("../src/infrastructure/vault.cjs");
     const key = vault.master();
     tls = vault.tls();
+    const accountFile = temporary ? path.join(vault.home, "access.json") : accountPath;
     auth = access(
-      vault.unseal(
-        fs.readFileSync(
-          temporary ? path.join(vault.home, "access.json") : accountPath,
-          "utf8",
-        ),
-        key,
-      ),
+      vault.unseal(fs.readFileSync(accountFile, "utf8"), key),
       Date.now,
       !!tls,
+      async (account) => {
+        const temporaryFile = accountFile + ".tmp";
+        fs.writeFileSync(temporaryFile, vault.seal(account, key), { mode: 0o600 });
+        fs.renameSync(temporaryFile, accountFile);
+      },
     );
     if (fs.existsSync(vault.root)) {
       const files = ["seguimientos", "directorio", "auditoria"].map((name) =>
@@ -136,7 +136,7 @@ async function start() {
     ? require("node:https").createServer(tls)
     : http.createServer();
   server
-    .on("request", (req, res) => {
+    .on("request", async (req, res) => {
       const host = req.headers.host;
       if (log) {
         try {
@@ -154,6 +154,7 @@ async function start() {
       if (/^\/admin(?:[/?]|$)/.test(req.url)) return res.writeHead(404).end();
       const dataRoute =
         paths.has(req.url) || /^\/file\/PAC-[A-Z0-9]+\/\d+$/.test(req.url);
+      const accountRoute = ["/professional", "/reset-request", "/reset-password"].includes(req.url.split("?")[0]);
       if (req.url === "/logout" && (req.method === "GET" || (demo && req.method === "POST")))
         return res.writeHead(303, { Location: "/login" }).end();
       if (demo && req.url === "/login" && req.method === "GET")
@@ -171,7 +172,44 @@ async function start() {
         if (req.method === "POST" && ["/login", "/logout"].includes(req.url))
           return auth.submit(req, res).catch(() => res.writeHead(500).end());
         if (req.url === "/login" && req.method === "GET") return showLogin(res);
+        if (accountRoute) {
+          const route = req.url.split("?")[0];
+          const recovery = ["/reset-request", "/reset-password"].includes(route);
+          const reply = (status, body) => res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" }).end(JSON.stringify(body));
+          if (!recovery && !auth.valid(req)) return reply(401, {});
+          if (req.method === "GET" && route === "/professional") return reply(200, auth.professional());
+          if (req.method !== "POST" || req.headers["content-type"]?.split(";")[0] !== "application/json") return reply(415, {});
+          let body = "";
+          req.setEncoding("utf8");
+          try {
+            for await (const chunk of req) {
+              body += chunk;
+              if (body.length > 4096) return reply(413, {});
+            }
+            const data = JSON.parse(body);
+            if (!data || typeof data !== "object" || Array.isArray(data)) return reply(400, {});
+            if (route === "/reset-request") {
+              await auth.requestReset(data);
+              return reply(200, { ok: true });
+            }
+            if (route === "/reset-password") {
+              const status = await auth.resetPassword(data);
+              return reply(status, status === 200 ? { ok: true } : {});
+            }
+            if (data.action === "save") {
+              const profile = await auth.saveProfile(data);
+              return profile ? reply(200, profile) : reply(422, {});
+            }
+            if (data.action === "password") {
+              const status = await auth.changePassword(data);
+              return reply(status, status === 200 ? { ok: true } : {});
+            }
+            return reply(422, {});
+          } catch { return reply(400, {}); }
+        }
         if (!auth.valid(req)) {
+          const publicPage = req.method === "GET" && (["/forgot-password", "/reset-password"].includes(req.url.split("?")[0]) || req.url.startsWith("/_next/"));
+          if (publicPage) return handle(req, res);
           if (dataRoute || req.method !== "GET")
             return res.writeHead(401).end();
           return res.writeHead(303, { Location: "/login" }).end();

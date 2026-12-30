@@ -8,6 +8,8 @@ Usar exclusivamente datos ficticios. La demo no tiene autenticación. Solo el mo
 
 Con Node.js 24, ejecutar desde la raíz `npm ci` y `npm run dev`. Abrir http://127.0.0.1:3000. Para probar la compilación de producción, detener el servidor de desarrollo, configurar el acceso profesional y ejecutar `npm run build` seguido de `npm start`.
 
+Para la demo local del panel multitenant, usar `npm run dev:admin` y abrir http://127.0.0.1:3180/admin. Las cuentas ficticias se guardan en `storage/admin-demo.txt` y mantienen las mismas credenciales entre reinicios. La sesión y la base MongoDB temporal sí se reinician; borrar `storage/admin-demo-credentials.json` genera credenciales nuevas en el próximo inicio.
+
 - `npm test` verifica reglas, límites entre capas, agenda y persistencia.
 - `npm run build` compila el formulario React en `.mobile` y el panel Next.js en `.next`.
 - `npm run test:panel` necesita una compilación previa, PowerShell 7.3 o posterior y Edge. Ejecuta un recorrido HTTPS con certificado, cuenta y bases cifradas temporales y cinco de demo en memoria. Node comprueba el certificado de prueba. Solo el contexto aislado de Edge de esa prueba admite el certificado autofirmado.
@@ -21,7 +23,7 @@ El panel avisa cinco minutos antes del vencimiento. En producción, las notas nu
 1. Con el servidor detenido, ejecutar una sola vez `npm run auth:init` en una terminal privada interactiva. Guardar la contraseña generada en un gestor. El usuario predeterminado es `profesional`. Para elegir otro, usar `npm run auth:init -- tomas`. Las cuentas existentes usan `profesional` y conservan su contraseña. Cerrar la terminal. No compartir ni registrar la salida.
 2. Configurar el certificado según la sección siguiente. Ejecutar `npm run build` y `npm start`. Abrir https://127.0.0.1:3000 e ingresar usuario y contraseña. Tras cinco intentos fallidos en un minuto, esperar antes de reintentar.
 3. Solo hay una cuenta y una sesión activa. Una nueva sesión reemplaza a la anterior. Vence a las 24 horas aunque se esté trabajando. Reiniciar el proceso también invalida la sesión.
-4. Para recuperar el acceso, detener Pulso y ejecutar `npm run auth:reset` desde la cuenta administradora local. Genera una contraseña nueva. Para elegir el usuario, usar `npm run auth:reset -- tomas`. Guardar las credenciales y reiniciar. No hay recuperación por correo.
+4. En **Mi perfil** guardá un correo profesional para recuperar el acceso y cambiar la contraseña cuando quieras. La recuperación por correo requiere `PULSO_SEND=yes`, `RESEND_API_KEY`, `SMTP_FROM` y `PULSO_URL` HTTPS en `.env`; el enlace vence en 30 minutos. Si el correo no está disponible, detener Pulso y ejecutar `npm run auth:reset` desde la cuenta administradora local. Para elegir el usuario, usar `npm run auth:reset -- tomas`. Guardar la contraseña nueva y reiniciar.
 
 ## HTTPS y claves
 

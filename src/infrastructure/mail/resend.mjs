@@ -48,3 +48,22 @@ export async function sendRegistration(
   }
   return { state, reason };
 }
+
+export async function sendPasswordReset({ recipient, url, key }, send = fetch, env = process.env) {
+  if (env.PULSO_SEND !== "yes" || !env.RESEND_API_KEY || !env.SMTP_FROM) return false;
+  try {
+    const response = await send("https://api.resend.com/emails", {
+      method: "POST",
+      signal: AbortSignal.timeout(8000),
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + env.RESEND_API_KEY, "Idempotency-Key": key },
+      body: JSON.stringify({
+        from: env.SMTP_FROM,
+        to: [recipient],
+        subject: "Recuperá el acceso a Pulso",
+        text: `Recibimos una solicitud para cambiar la contraseña de Pulso. Usá este enlace dentro de 30 minutos: ${url}\n\nSi no hiciste esta solicitud, ignorá este correo.`,
+        html: `<p>Recibimos una solicitud para cambiar la contraseña de Pulso.</p><p><a href="${url}">Elegir una contraseña nueva</a></p><p>El enlace vence en 30 minutos. Si no hiciste esta solicitud, ignorá este correo.</p>`,
+      }),
+    });
+    return response.ok;
+  } catch { return false; }
+}

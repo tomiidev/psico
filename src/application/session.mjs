@@ -14,6 +14,7 @@ export async function resolveSession(row, { identity, enabled, fingerprint }) {
     tenantId,
     professionalId,
     role,
+    ...(member.account ? { account: member.account } : {}),
     expires: row.expires,
   };
 }

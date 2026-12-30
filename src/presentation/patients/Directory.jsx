@@ -51,7 +51,7 @@ function usePatientPage(group) {
     cases.map((c) => [c.id, c.name, c.archived]),
   );
   const drafts =
-    demo && group !== undefined
+    demo && group === 2
       ? JSON.stringify(
           cases
             .filter(
@@ -61,7 +61,7 @@ function usePatientPage(group) {
         )
       : "";
   const pendingIds =
-    review || (demo && group !== undefined)
+    review || (demo && group === 1)
       ? JSON.stringify(cases.filter(pending).map((c) => c.id))
       : "";
   useEffect(() => {

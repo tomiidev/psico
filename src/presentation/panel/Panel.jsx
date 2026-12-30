@@ -12,6 +12,7 @@ import { Editor } from "../patients/Notes";
 import { Calendar, Booking } from "../agenda/Calendar";
 import { Tracking, Configuration, Invitation } from "../tracking/Tracking";
 import { ProgramAssignment, Programs } from "../programs/Programs";
+import { ProfessionalProfile } from "./ProfessionalProfile";
 
 const dialogs = {
   archive: ArchiveConfirmation,
@@ -291,7 +292,7 @@ export function Panel({ api, dates, demo, cloud = false }) {
             )}
           </aside>
           <main id="detail">
-            {ready === "loading" ? (
+            {mode === "professional" ? <ProfessionalProfile demo={demo} /> : ready === "loading" ? (
               <span className="loading" role="status">
                 Cargando…
               </span>

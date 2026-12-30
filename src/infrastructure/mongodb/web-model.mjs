@@ -58,7 +58,7 @@ export const webModel = {
   web_receipts: schema({ _id: str, digest: str, result: obj }),
   web_auth: schema(
     { _id: { enum: ["professional"] }, step: num },
-    { account: str, digest: str, expires: num },
+    { account: str, digest: str, expires: num, credential: obj, resetDigest: str, resetExpires: num },
   ),
   web_limits: schema({ _id: str, count: num, until: date }),
   web_audit: schema({ at: date, actor: str, route: str }),
@@ -108,6 +108,13 @@ webModel.web_members = schema({
   professionalId: str,
   role: { enum: ["owner", "clinician"] },
   active: { bsonType: "bool" },
+});
+webModel.web_professional_profiles = schema({
+  _id: str,
+  tenantId: str,
+  professionalId: str,
+  name: str,
+  email: str,
 });
 for (const name of clinicalCollections) {
   const spec = webModel[name].$jsonSchema;

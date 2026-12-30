@@ -26,9 +26,9 @@ function audit(dir, key) {
   const add = db.prepare("INSERT INTO events VALUES (?,?,?,?,?)");
   function observe(req, res, signedIn) {
     const file = req.url.match(/^\/file\/(PAC-[A-Z0-9]{1,24})\/(\d+)$/);
-    const route = file ? "file" : req.url.slice(1);
+    const route = file ? "file" : req.url.split("?")[0].slice(1);
     if (
-      !["login", "logout", "profiles", "profile", "calendar", "file"].includes(
+      !["login", "logout", "profiles", "profile", "professional", "reset-request", "reset-password", "calendar", "file"].includes(
         route,
       )
     )

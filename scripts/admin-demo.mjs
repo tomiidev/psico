@@ -1,6 +1,6 @@
 import { fork } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { MongoMemoryReplSet } from "mongodb-memory-server-core";
 import { MongoClient } from "mongodb";
 import { installWebModel } from "../src/infrastructure/mongodb/web-model.mjs";
@@ -18,15 +18,34 @@ try {
 } finally {
   await client.close();
 }
-const admin = await access.enroll("admin");
-const professional = await access.enroll();
 const encoded = (entry) =>
   Buffer.from(JSON.stringify(entry.account)).toString("base64url");
 await mkdir("storage", { recursive: true });
+const credentialsPath = "storage/admin-demo-credentials.json";
+let credentials;
+try {
+  credentials = JSON.parse(await readFile(credentialsPath, "utf8"));
+  if (
+    !credentials.admin?.account?.hash ||
+    !credentials.admin?.password ||
+    !credentials.professional?.account?.hash ||
+    !credentials.professional?.password
+  )
+    throw Error("Credenciales locales inválidas");
+} catch (error) {
+  if (error.code !== "ENOENT") throw error;
+  const admin = await access.enroll("admin");
+  const professional = await access.enroll();
+  credentials = { admin, professional };
+  await writeFile(credentialsPath, JSON.stringify(credentials), {
+    mode: 0o600,
+  });
+}
+const { admin, professional } = credentials;
 await writeFile(
   "storage/admin-demo.txt",
   [
-    "Pulso local · Solo para datos ficticios. Las credenciales cambian al reiniciar.",
+    "Pulso local · Solo para datos ficticios. Estas credenciales se conservan entre reinicios.",
     url + "/admin",
     "admin",
     admin.password,
@@ -57,7 +76,7 @@ const child = fork(
     },
   },
 );
-console.log(url + "/admin · Accesos temporales en storage/admin-demo.txt");
+console.log(url + "/admin · Accesos locales en storage/admin-demo.txt");
 child.once("exit", async (code) => {
   await mongo.stop();
   process.exitCode = code ?? 0;
