@@ -62,13 +62,55 @@ header small {
   color: #d9e3e9;
 }
 .profileButton { white-space: nowrap; }
-.professionalProfile, .recovery form { width: min(100% - 32px, 620px); margin: 32px auto; padding: 24px; background: white; border: 1px solid var(--line); border-radius: 0; }
-.professionalProfile form, .recovery form { display: grid; gap: 14px; }
-.professionalProfile label, .recovery label { display: grid; gap: 6px; font-weight: 600; }
-.professionalProfile input, .recovery input { width: 100%; }
+.professionalProfile { width: min(100% - 32px, 620px); margin: 32px auto; padding: 24px; background: white; border: 1px solid var(--line); border-radius: 0; }
+.professionalProfile form { display: grid; gap: 14px; }
+.professionalProfile label { display: grid; gap: 6px; font-weight: 600; }
+.professionalProfile input { width: 100%; }
 .professionalProfile h2 { margin-top: 32px; }
-.recovery { min-height: 100vh; display: grid; align-content: center; }
-.recovery h1 { margin-top: 0; }
+.recovery {
+  --recovery-ink: #193342;
+  --recovery-muted: #61737d;
+  min-height: 100vh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  justify-items: center;
+  align-items: center;
+  gap: 28px;
+  padding: 28px 20px 22px;
+  background: radial-gradient(ellipse at 50% 38%, #eaf4f1 0, #f3f6f7 53%, #edf1f3 100%);
+  color: var(--recovery-ink);
+}
+.recoveryBrand { display: inline-flex; align-items: center; gap: 11px; justify-self: start; color: var(--recovery-ink); text-decoration: none; font-size: 21px; font-weight: 750; letter-spacing: -.04em; }
+.recoveryBrandMark { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: #126e67; color: #fff; font-family: Georgia, serif; font-size: 28px; font-weight: 700; line-height: 1; }
+.recoveryBrand small { display: block; margin-top: 1px; color: var(--recovery-muted); font-size: 10px; font-weight: 600; letter-spacing: .075em; text-transform: uppercase; }
+.recoveryCard { width: min(100%, 440px); padding: 38px 40px 30px; border: 1px solid #dfe7e9; border-radius: 18px; background: rgba(255,255,255,.96); box-shadow: 0 18px 50px #19334212, 0 2px 8px #19334208; }
+.recoveryIcon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 15px; background: #e7f3f0; color: #126e67; }
+.recoveryIcon svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.recoveryEyebrow { margin: 23px 0 8px; color: #126e67; font-size: 10px; font-weight: 750; letter-spacing: .14em; }
+.recovery h1 { margin: 0; color: var(--recovery-ink); font-size: clamp(24px, 4vw, 30px); line-height: 1.18; letter-spacing: -.045em; }
+.recoveryIntro { margin: 12px 0 26px; color: var(--recovery-muted); font-size: 14px; line-height: 1.55; }
+.recoveryCard form { display: grid; gap: 17px; }
+.recoveryCard label { display: grid; gap: 7px; color: #2a414d; font-size: 13px; font-weight: 650; }
+.recoveryCard input { width: 100%; min-height: 46px; padding: 10px 12px; border: 1px solid #cfdadd; border-radius: 8px; background: #fff; transition: border-color .15s ease, box-shadow .15s ease; }
+.recoveryCard input:focus { border-color: #25877d; outline: 0; box-shadow: 0 0 0 3px #168b7e1f; }
+.recoveryHint { margin-top: -2px; color: var(--recovery-muted); font-size: 12px; font-weight: 400; }
+.recoverySubmit { display: flex; width: 100%; min-height: 47px; justify-content: space-between; padding: 0 15px; border: 0; border-radius: 8px; background: #126e67; color: #fff; font-size: 14px; transition: background .15s ease, transform .15s ease; }
+.recoverySubmit:hover:not(:disabled) { background: #0d5b56; transform: translateY(-1px); }
+.recoverySubmit:focus-visible, .recoveryBack:focus-visible, .recoveryBrand:focus-visible { outline: 3px solid #25877d; outline-offset: 3px; }
+.recoverySubmit:disabled { cursor: progress; opacity: .75; }
+.recoverySubmit span { font-size: 18px; line-height: 1; }
+.recoveryMessage { margin: 0; padding: 11px 12px; border: 1px solid #efd7b5; border-radius: 7px; background: #fff8ec; color: #744a12; font-size: 13px; line-height: 1.45; }
+.recoveryMessage.isSuccess { border-color: #b8ddd2; background: #edf8f4; color: #15594f; }
+.recoveryBack { display: inline-flex; align-items: center; gap: 8px; margin-top: 24px; color: #126e67; font-size: 13px; font-weight: 650; text-decoration: none; }
+.recoveryBack:hover { text-decoration: underline; }
+.recoveryFoot { margin: 0; color: #71818a; font-size: 11px; letter-spacing: .015em; }
+.recoveryFoot span { padding: 0 5px; color: #126e67; }
+@media (max-width: 520px) {
+  .recovery { gap: 18px; padding: 20px 16px 16px; }
+  .recoveryBrand { justify-self: start; }
+  .recoveryCard { padding: 30px 24px 25px; border-radius: 15px; }
+  .recoveryIntro { margin-bottom: 22px; }
+}
 .avatar,
 .tile {
   display: grid;
@@ -703,9 +745,13 @@ section + section {
   gap: 0 16px;
   align-items: start;
 }
-.therapyForm.therapySessionForm .therapyDate,
-.therapyForm.therapySessionForm button {
+.therapyForm.therapySessionForm .therapyCarry {
   grid-column: 1 / -1;
+}
+.therapyAppointment small {
+  display: block;
+  margin-top: 6px;
+  font-weight: 400;
 }
 .therapyForm textarea {
   min-height: 76px;
@@ -722,6 +768,13 @@ section + section {
 .therapyForm button {
   min-height: 40px;
   border-radius: 5px;
+}
+.therapyForm.therapySessionForm button {
+  grid-column: 1 / -1;
+  justify-self: end;
+  width: auto;
+  min-width: 180px;
+  padding-inline: 20px;
 }
 .therapyDate {
   max-width: 240px;
@@ -741,9 +794,34 @@ section + section {
   margin-bottom: 8px;
 }
 .therapySession strong {
-  display: block;
   color: var(--g);
-  margin: 0 0 8px;
+  margin: 0;
+}
+.therapySession > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  list-style: none;
+}
+.therapySession > summary::-webkit-details-marker {
+  display: none;
+}
+.therapySession > summary::after {
+  content: "⌄";
+  color: var(--g);
+  font-size: 20px;
+  line-height: 1;
+  margin-left: auto;
+  transition: transform 0.15s ease;
+}
+.therapySession[open] > summary::after {
+  transform: rotate(180deg);
+}
+.therapySessionDetails {
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+  padding-top: 8px;
 }
 .therapySession p {
   margin: 5px 0 0;

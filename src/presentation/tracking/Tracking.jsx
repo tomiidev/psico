@@ -74,7 +74,7 @@ export function Widget() {
     <section className="survey">
       <div className="surveyHeading">
         <h3>Evaluaciones PHQ-9</h3>
-        <small id="sync">{sync}</small>
+        {last && <small id="sync">{sync}</small>}
         <button
           aria-label="Nueva evaluación presencial (QR)"
           onClick={() => open("invite")}

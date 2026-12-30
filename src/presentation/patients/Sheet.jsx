@@ -165,7 +165,6 @@ function Therapy() {
     setCarry("");
     setAgreements("");
     setPerspective("");
-    event.currentTarget.reset();
   }
   return (
     <div className="therapyPage">
@@ -249,7 +248,7 @@ function Therapy() {
                 onChange={(event) => setSessionDay(event.target.value)}
               />
             </label>
-            <label>
+            <label className="therapyAppointment">
               Sesión de agenda
               <select
                 value={appointmentNum}
@@ -264,7 +263,7 @@ function Therapy() {
               </select>
               <small>La asistencia registrada en Agenda se muestra en este cierre.</small>
             </label>
-            <label>
+            <label className="therapyCarry">
               Para retomar
               <textarea
                 placeholder="¿Qué quiere traer el paciente al próximo encuentro?"
@@ -304,45 +303,52 @@ function Therapy() {
           <div className="therapyHistory">
             <h3>Encuentros anteriores</h3>
             {sessions.length ? (
-              [...sessions].reverse().map((item, i) => (
-                <article className="therapySession" key={item.at + ":" + i}>
-                  <strong>{item.sessionDay}</strong>
-                  {(() => {
-                    const linked = calendar.rows.find(
-                      (row) => row.num === item.appointmentNum,
-                    );
-                    const attendance = linked
-                      ? linked.attendance || "unrecorded"
-                      : item.attendance;
-                    const label =
-                      attendance === "attended"
-                        ? "Asistió"
-                        : attendance === "no_show"
-                          ? "No asistió"
-                          : "Sin registrar";
-                    return (
-                      <span className={`attendanceStatus ${attendance || "unrecorded"}`}>
+              [...sessions].reverse().map((item, i) => {
+                const linked = calendar.rows.find(
+                  (row) => row.num === item.appointmentNum,
+                );
+                const attendance = linked
+                  ? linked.attendance || "unrecorded"
+                  : item.attendance;
+                const label =
+                  attendance === "attended"
+                    ? "Asistió"
+                    : attendance === "no_show"
+                      ? "No asistió"
+                      : "Sin registrar";
+                return (
+                  <details
+                    className="therapySession"
+                    key={item.at + ":" + i}
+                  >
+                    <summary>
+                      <strong>{item.sessionDay}</strong>
+                      <span
+                        className={`attendanceStatus ${attendance || "unrecorded"}`}
+                      >
                         Asistencia · {label}
                       </span>
-                    );
-                  })()}
-                  {item.carry && (
-                    <p>
-                      <b>Para retomar:</b> {item.carry}
-                    </p>
-                  )}
-                  {item.agreements && (
-                    <p>
-                      <b>Acuerdos:</b> {item.agreements}
-                    </p>
-                  )}
-                  {item.perspective && (
-                    <p>
-                      <b>Perspectiva:</b> {item.perspective}
-                    </p>
-                  )}
-                </article>
-              ))
+                    </summary>
+                    <div className="therapySessionDetails">
+                      {item.carry && (
+                        <p>
+                          <b>Para retomar:</b> {item.carry}
+                        </p>
+                      )}
+                      {item.agreements && (
+                        <p>
+                          <b>Acuerdos:</b> {item.agreements}
+                        </p>
+                      )}
+                      {item.perspective && (
+                        <p>
+                          <b>Perspectiva:</b> {item.perspective}
+                        </p>
+                      )}
+                    </div>
+                  </details>
+                );
+              })
             ) : (
               <p className="therapyEmpty">
                 Los cierres guardados van a aparecer acá.
